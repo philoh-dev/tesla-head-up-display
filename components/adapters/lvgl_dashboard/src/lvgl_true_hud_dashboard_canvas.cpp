@@ -11,7 +11,7 @@ namespace tesla_headup::platform {
 namespace {
 // Reserve the orbit's two pixels as well as the requested clear border.
 constexpr int inset = 35 + LvglPixelOrbit::maximum_offset;
-constexpr int limit_diameter = 54;
+constexpr int limit_diameter = 72;
 constexpr int battery_icon_height = 18;
 constexpr int power_bar_height = 6;
 constexpr auto foreground = 0xFFFFFFU;
@@ -32,16 +32,26 @@ std::size_t slot(application::TextRole role) {
     default: return 2;
     }
 }
-struct InkBounds { int top; int bottom; };
+struct InkBounds { int top; int bottom; int left; int right; };
 InkBounds ink_bounds(const lv_font_t* font, std::string_view text) {
-    InkBounds bounds{font->line_height, 0};
-    for (const unsigned char character : text) {
+    InkBounds bounds{font->line_height, 0, 0, 0};
+    int pen_x = 0;
+    bool has_ink = false;
+    for (std::size_t index = 0; index < text.size(); ++index) {
+        const auto character = static_cast<unsigned char>(text[index]);
+        const auto next = index + 1 < text.size() ? static_cast<unsigned char>(text[index + 1]) : 0;
         lv_font_glyph_dsc_t glyph{};
-        if (lv_font_get_glyph_dsc(font, &glyph, character, 0) && glyph.box_h != 0) {
+        if (!lv_font_get_glyph_dsc(font, &glyph, character, next)) continue;
+        if (glyph.box_h != 0) {
             const int bottom = font->line_height - font->base_line - glyph.ofs_y;
             bounds.top = std::min(bounds.top, bottom - glyph.box_h);
             bounds.bottom = std::max(bounds.bottom, bottom);
+            const int left = pen_x + glyph.ofs_x;
+            bounds.left = has_ink ? std::min(bounds.left, left) : left;
+            bounds.right = std::max(bounds.right, left + glyph.box_w);
+            has_ink = true;
         }
+        pen_x += glyph.adv_w;
     }
     return bounds;
 }
@@ -157,7 +167,7 @@ void LvglTrueHudCanvas::draw_text(const application::TextElement& element) {
     case application::TextRole::Unit: color = secondary; break;
     case application::TextRole::Gear: break;
     case application::TextRole::SpeedLimit:
-        font = &tesla_headup_inter_semibold_18;
+        font = &tesla_headup_inter_medium_24;
         color = 0x000000;
         show(speed_limit_sign_);
         break;
@@ -240,16 +250,21 @@ void LvglTrueHudCanvas::end_frame() {
     const auto unit_ink = ink_bounds(unit);
     const int unit_y = speed_y + speed_ink.bottom - unit_ink.bottom;
     lv_obj_set_pos(unit, unit_x, unit_y);
-    {
-        // The 4:3 panel has room for a separate upper row and a large center value.
-        lv_obj_set_size(speed_limit_sign_, 72, 72);
-        lv_obj_align(speed_limit_sign_, LV_ALIGN_TOP_RIGHT, -inset, inset + 56);
-        lv_obj_set_style_text_font(text_slots_[4], &tesla_headup_inter_medium_24, 0);
-    }
-    lv_obj_align_to(text_slots_[4], speed_limit_sign_, LV_ALIGN_CENTER, 0, 0);
+    // Follow the unit's visible center as the centered speed group changes width.
+    // During startup without a unit, keep the sign within the right inset.
+    const int sign_x = has_unit
+        ? unit_x + (unit_ink.left + unit_ink.right - limit_diameter) / 2
+        : lv_obj_get_width(root_) - inset - limit_diameter;
+    // Match the current digits' painted top, rather than the font's line box.
+    const int sign_y = has_speed ? speed_y + ink_bounds(speed).top : speed_top;
+    lv_obj_set_align(speed_limit_sign_, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(speed_limit_sign_, sign_x, sign_y);
     const auto limit_ink = ink_bounds(text_slots_[4]);
-    lv_obj_set_y(text_slots_[4], lv_obj_get_y(speed_limit_sign_) +
-        (limit_diameter - limit_ink.bottom + limit_ink.top) / 2 - limit_ink.top);
+    // Center painted glyphs, excluding asymmetric side bearings and font padding.
+    lv_obj_set_align(text_slots_[4], LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(text_slots_[4],
+        sign_x + (limit_diameter - limit_ink.left - limit_ink.right) / 2,
+        sign_y + (limit_diameter - limit_ink.top - limit_ink.bottom) / 2);
     footer(battery_label_, root_, false);
     lv_obj_set_x(battery_label_, inset + 58);
     lv_obj_set_pos(battery_group_, inset,

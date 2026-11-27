@@ -10,6 +10,7 @@
 #include <array>
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <string_view>
 #include <vector>
 
@@ -82,9 +83,64 @@ TEST_CASE("Waveshare True HUD fits the 600x450 panel through startup and speed c
         auto* sign = lv_obj_get_child(session.root(), 0);
         CHECK_EQ(lv_obj_get_width(sign), 72);
         CHECK_EQ(lv_obj_get_height(sign), 72);
-        CHECK(lv_obj_get_y(sign) >= 90);
-        CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 180);
+        CHECK(lv_obj_get_y(sign) >= 150);
+        CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 230);
         CHECK(lv_obj_get_y(session.label(3)) > 350);
         CHECK(lv_obj_get_y(session.power_track()) > 350);
+    }
+}
+
+TEST_CASE("True HUD centers speed-limit digits and keeps the sign above either speed unit") {
+    Session session;
+    // Check the very first telemetry frame as well as subsequent updates.
+    for (const auto unit : {"km/h", "mph"}) {
+        for (const auto speed : {"0", "88", "135", "400"}) {
+            for (const auto limit : {"5", "50", "130", "150"}) {
+                session.canvas.begin_frame();
+                session.canvas.draw_text({.text=speed, .role=application::TextRole::PrimaryValue});
+                session.canvas.draw_text({.text=unit, .role=application::TextRole::Unit});
+                session.canvas.draw_text({.text=limit, .role=application::TextRole::SpeedLimit});
+                session.canvas.draw_symbol({.symbol=application::Symbol::Autopilot,
+                    .role=application::SymbolRole::Autopilot, .visible=true,
+                    .illuminated=std::string_view{limit} == "50"});
+                session.canvas.end_frame();
+                lv_refr_now(session.display);
+                auto* sign = lv_obj_get_child(session.root(), 0);
+                const int x = lv_obj_get_x(sign), y = lv_obj_get_y(sign);
+                const int diameter = lv_obj_get_width(sign);
+                auto* unit_label = session.label(1);
+                CHECK(std::abs((2 * x + diameter) -
+                    (2 * lv_obj_get_x(unit_label) + lv_obj_get_width(unit_label))) <= 3);
+                CHECK(y + diameter < lv_obj_get_y(unit_label));
+                auto* speed_label = session.label(0);
+                int first_speed_row = 450;
+                for (int py = std::max(0, lv_obj_get_y(speed_label));
+                     py < lv_obj_get_y(speed_label) + lv_obj_get_height(speed_label); ++py) {
+                    for (int px = lv_obj_get_x(speed_label);
+                         px < lv_obj_get_x(speed_label) + lv_obj_get_width(speed_label); ++px) {
+                        if (session.pixels[py * 600 + px] == 0xFFFF)
+                            first_speed_row = std::min(first_speed_row, py);
+                    }
+                }
+                CHECK(std::abs(y - first_speed_row) <= 1);
+
+                // Inspect painted black digit pixels inside the white disc,
+                // independent of the font metrics used to place the label.
+                int left = 600, right = -1, top = 450, bottom = -1;
+                for (int dy = 7; dy < diameter - 7; ++dy) {
+                    for (int dx = 7; dx < diameter - 7; ++dx) {
+                        const int cx = 2 * dx + 1 - diameter;
+                        const int cy = 2 * dy + 1 - diameter;
+                        if (cx * cx + cy * cy > (diameter - 14) * (diameter - 14)) continue;
+                        if (session.pixels[(y + dy) * 600 + x + dx] != 0) continue;
+                        left = std::min(left, x + dx); right = std::max(right, x + dx);
+                        top = std::min(top, y + dy); bottom = std::max(bottom, y + dy);
+                    }
+                }
+                CHECK(right >= left);
+                CHECK(std::abs(left + right - (2 * x + diameter - 1)) <= 2);
+                CHECK(std::abs(top + bottom - (2 * y + diameter - 1)) <= 2);
+            }
+        }
     }
 }

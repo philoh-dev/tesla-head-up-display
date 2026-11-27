@@ -8,6 +8,10 @@ changing the telemetry session. Output mirroring belongs to the panel/SDL adapte
 True HUD centers a large Inter speed value with unit, a speed-limit sign above,
 corner arrows, blind-spot warnings and a bottom battery/gear/status row. Its
 power/regen gauge fills from the center, gray for consumption and green for regeneration.
+The speed-limit circle follows the horizontal center of the speed unit, with its
+top edge aligned to the visible top of the current speed digits. Its
+digits are centered using their visible bounds, including after startup and
+changes between one-, two- and three-digit values.
 
 Road Scene uses the approved Model Y Juniper Stealth Grey artwork from the Rive
 dashboard. Speed and speed limit stay at the top. The entire road/vehicle group
