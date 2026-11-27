@@ -1,6 +1,6 @@
 # 0010: Compose RGB output in PSRAM
 
-- Status: Accepted
+- Status: Superseded
 - Date: 2026-10-15
 - Logical geometry updated by [0011](0011-render-native-road-scene-with-lossless-assets.md);
   buffer ownership and final composition remain in effect.
@@ -43,3 +43,5 @@ placement, mirroring, partial updates and ownership-counter rollover. Both
 layouts/modes are cross-compiled and size-checked in CI. Physical panel timing,
 backlight control, sustained performance and BLE/NVS concurrency still require
 on-device validation.
+
+Superseded by [0012](0012-support-only-waveshare-v2.md); the implementation has been removed.

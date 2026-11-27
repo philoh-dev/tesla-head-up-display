@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Build, size-check and flash Tesla Head-Up Display on a LILYGO H619.
+Build, size-check and flash Tesla Head-Up Display on Waveshare ESP32-S3-Touch-AMOLED-2.41 V2.
 .EXAMPLE
 .\scripts\flash.ps1 COM3
 .EXAMPLE
@@ -12,9 +12,11 @@ Build, size-check and flash Tesla Head-Up Display on a LILYGO H619.
 param(
     [Parameter(Position = 0)]
     [string]$Port,
+    [ValidateSet('waveshare_241_v2')]
+    [string]$Board = 'waveshare_241_v2',
     [ValidateSet('true_hud', 'road_scene')]
     [string]$Layout = 'true_hud',
-    [ValidateSet('normal', 'display_self_test')]
+    [ValidateSet('normal', 'demo', 'display_self_test')]
     [string]$Mode = 'normal',
     [ValidateRange(115200, 2000000)]
     [int]$Baud = 460800,
@@ -27,13 +29,13 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $firmwareDirectory = Join-Path $projectRoot 'firmware'
-$buildDirectory = Join-Path $projectRoot "build-flash-h619-$Layout-$Mode"
+$buildDirectory = Join-Path $projectRoot "build-flash-$Board-$Layout-$Mode"
 $sdkconfigPath = Join-Path $buildDirectory 'sdkconfig'
 $binaryPath = Join-Path $buildDirectory 'tesla_headup_firmware.bin'
 $sizeChecker = Join-Path $PSScriptRoot 'check_firmware_size.py'
 $commonArguments = @(
     '-C', $firmwareDirectory, '-B', $buildDirectory,
-    '-DIDF_TARGET=esp32s3', '-DTESLA_HEADUP_BOARD_PROFILE=h619',
+    '-DIDF_TARGET=esp32s3', "-DTESLA_HEADUP_BOARD_PROFILE=$Board",
     "-DTESLA_HEADUP_DASHBOARD_LAYOUT=$Layout",
     "-DTESLA_HEADUP_FIRMWARE_MODE=$Mode", "-DSDKCONFIG=$sdkconfigPath"
 )
@@ -51,7 +53,7 @@ function Show-Command([string]$Program, [string[]]$CommandArguments) {
 
 # A dry run has no SDK, USB, filesystem-write or build dependency.
 if ($DryRun) {
-    Write-Host "LILYGO H619 | $Layout | $Mode | port: $(if ($Port) { $Port } else { 'auto' })"
+    Write-Host "$Board | $Layout | $Mode | port: $(if ($Port) { $Port } else { 'auto' })"
     Show-Command 'idf.py' ($commonArguments + @('build'))
     Show-Command 'python' @($sizeChecker, $binaryPath, '--max-bytes', '1179648')
     if (-not $BuildOnly) { Show-Command 'idf.py' $flashArguments }
@@ -133,7 +135,7 @@ try {
     $pythonPath = $pythonCommand.Source
     $idfScript = Join-Path $resolvedIdf 'tools/idf.py'
 
-    Write-Host "Building LILYGO H619: $Layout ($Mode)"
+    Write-Host "Building $Board / $Layout ($Mode)"
     Invoke-Checked $pythonPath (@($idfScript) + $commonArguments + @('build'))
     Invoke-Checked $pythonPath @($sizeChecker, $binaryPath, '--max-bytes', '1179648')
     if (-not $BuildOnly) {

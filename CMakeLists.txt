@@ -8,7 +8,7 @@ set(
     TESLA_HEADUP_DASHBOARD_LAYOUT
     "true_hud"
     CACHE STRING
-    "Dashboard layout compiled into the simulator (true_hud or road_scene)"
+    "Initial simulator HUD (both true_hud and road_scene are included)"
 )
 set_property(
     CACHE TESLA_HEADUP_DASHBOARD_LAYOUT

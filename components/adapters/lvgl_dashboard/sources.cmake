@@ -1,0 +1,16 @@
+set(DASHBOARD_SOURCES
+    "src/lvgl_dashboard_canvas.cpp"
+    "src/lvgl_pixel_orbit.cpp"
+    "src/lvgl_true_hud_dashboard_canvas.cpp"
+    "src/lvgl_road_scene_dashboard_canvas.cpp"
+    "src/prepared_image_storage.cpp"
+    "assets/indicator_images.cpp"
+    "assets/true_hud_indicator_images.cpp"
+    "assets/road_scene_images.cpp"
+    "assets/tesla_headup_inter_regular_160.c"
+    "assets/tesla_headup_inter_regular_83.c"
+    "assets/tesla_headup_inter_semibold_30.c"
+    "assets/tesla_headup_inter_semibold_18.c"
+    "assets/tesla_headup_inter_medium_18.c"
+    "assets/tesla_headup_inter_medium_24.c"
+)

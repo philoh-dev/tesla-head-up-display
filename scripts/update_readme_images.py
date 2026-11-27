@@ -1,50 +1,39 @@
 #!/usr/bin/env python3
-"""Capture README road-scene images from a built SDL simulator."""
-
+"""Refresh synthetic Waveshare previews without changing real-world photos."""
 import argparse
 import os
 from pathlib import Path
 import subprocess
-import tempfile
-
 from PIL import Image
-
 ROOT = Path(__file__).resolve().parents[1]
-SCENES = {
-    "dashboard-road-scene-simulator.png": ["--preview-left-turn-signal"],
-    "dashboard-road-scene-no-signal.png": ["--preview-no-turn-signal"],
-    "dashboard-road-scene-right-signal.png": ["--preview-right-turn-signal"],
-    "dashboard-road-scene-recuperation.png": [
-        "--preview-no-turn-signal", "--preview-regeneration"],
-    "dashboard-road-scene-lilygo-park.png": ["--preview-park"],
-    "newhaven-rgb-road-scene.png": ["--rgb", "--preview-left-turn-signal"],
-}
 
+PREVIEWS = {
+    "waveshare-true-hud": ("--preview-true-hud", "--preview-no-turn-signal", "--preview-no-blind-spots"),
+    "waveshare-road-scene": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots"),
+    "waveshare-road-scene-boundaries": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-both-blind-spots"),
+    "waveshare-road-scene-park": ("--preview-road-scene", "--preview-park"),
+    "dashboard-true-hud": ("--preview-true-hud", "--preview-left-turn-signal", "--preview-both-blind-spots"),
+    "dashboard-road-scene-simulator": ("--preview-road-scene", "--preview-left-turn-signal", "--preview-both-blind-spots"),
+    "dashboard-road-scene-right-signal": ("--preview-road-scene", "--preview-right-turn-signal", "--preview-right-blind-spot"),
+    "dashboard-road-scene-no-signal": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-both-blind-spots"),
+    "dashboard-road-scene-recuperation": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-regeneration"),
+}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--simulator", type=Path, required=True,
-                        help="Built road_scene simulator executable")
+    parser.add_argument("simulator", type=Path)
     args = parser.parse_args()
-    simulator = args.simulator.resolve(strict=True)
-    output = ROOT / "docs/images"
-    environment = dict(os.environ, SDL_VIDEODRIVER="dummy")
-    with tempfile.TemporaryDirectory(prefix="tesla_headup-readme-") as directory:
-        for name, options in SCENES.items():
-            bitmap = Path(directory) / "capture.bmp"
-            subprocess.run([
-                str(simulator), "--direct-view", "--preview-connected",
-                "--preview-speed", "130", "--preview-speed-limit", "130",
-                "--preview-both-blind-spots", *options,
-                "--screenshot", str(bitmap),
-            ], cwd=ROOT, env=environment, check=True)
-            expected = (800, 480) if "--rgb" in options else (536, 240)
-            with Image.open(bitmap) as image:
-                if image.size != expected:
-                    raise ValueError(f"{name}: expected {expected}, got {image.size}")
-                image.convert("RGB").save(output / name, optimize=True)
-            print(f"Updated docs/images/{name} ({expected[0]}x{expected[1]})")
+    for name, options in PREVIEWS.items():
+        output = ROOT / "docs/images" / f"{name}.png"
+        bitmap = ROOT / ".cache" / f"{name}.bmp"
+        bitmap.parent.mkdir(exist_ok=True)
+        command = [str(args.simulator.resolve()), "--direct-view", "--preview-connected",
+                   "--preview-speed", "75", "--preview-speed-limit", "50",
+                   *options, "--screenshot", str(bitmap)]
+        subprocess.run(command, check=True, env={**os.environ, "SDL_VIDEODRIVER": "dummy"})
+        with Image.open(bitmap) as image:
+            assert image.size == (600, 450)
+            image.save(output)
+        print(f"Updated {output.relative_to(ROOT)}")
 
-
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__": main()

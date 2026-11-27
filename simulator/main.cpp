@@ -60,7 +60,7 @@ bool initialize(SdlSession& session, const tesla_headup::simulator::PreviewOptio
         return false;
     }
     session.window = SDL_CreateWindow(
-        options.rgb ? "Tesla Head-Up Display Newhaven RGB Simulator" : "Tesla Head-Up Display LVGL/RM67162 Simulator",
+        "Tesla Head-Up Display Waveshare AMOLED 600x450",
         SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED,
         options.output_width() * window_scale,
@@ -192,28 +192,20 @@ void update_title(
     bool telemetry_streaming,
     const tesla_headup::simulator::LvglSdlDisplay& display) {
     char title[480]{};
-    char placement[100]{};
-    if (display.rgb_output()) {
-        const auto origin = display.dashboard_position();
-        std::snprintf(placement, sizeof(placement),
-                      " RGB 800x480 (%d,%d)",
-                      origin.x, origin.y);
-    }
     std::snprintf(
         title,
         sizeof(title),
         "Tesla Head-Up Display%s — %d km/h — signal: %s — arrows: speed, A/D/H/S: signals, "
         "B: blind spot (%s), C: connection (%s), "
-        "N: telemetry (%s), M: mirror (%s), Space: speed, Esc: quit%s%s",
-        placement,
+        "N: telemetry (%s), M: mirror (%s), Space: speed, Esc: quit%s",
+        " 600x450",
         speed,
         signal_name(signals.state()),
         blind_spot_name(blind_spots),
         status_name(status),
         telemetry_streaming ? "live" : "paused",
         display.projection_mirrored() ? "HUD" : "direct",
-        enabled ? "" : " — HIDDEN",
-        display.rgb_output() ? " — I/J/K/L: move, Shift: 10px" : "");
+        enabled ? "" : " — HIDDEN");
     SDL_SetWindowTitle(&window, title);
 }
 
@@ -238,66 +230,6 @@ const char* screenshot_path(int argument_count, char** arguments) {
     return nullptr;
 }
 
-int run_rgb_diagnostics(SdlSession& session, tesla_headup::simulator::LvglSdlDisplay& display,
-    const tesla_headup::simulator::PreviewOptions& options, int count, char** args) {
-    using tesla_headup::platform::RgbDiagnostics;
-    tesla_headup::platform::RgbDiagnosticSequence sequence;
-    sequence.select(options.diagnostic_pattern, SDL_GetTicks());
-    sequence.set_automatic(!options.explicit_pattern, SDL_GetTicks());
-    (void)display.set_diagnostic_pattern(sequence.pattern());
-    if (const char* path = screenshot_path(count, args)) {
-        if (!display.save_screenshot(path)) {
-            std::fprintf(stderr, "Diagnostic screenshot failed: %s\n", SDL_GetError());
-            return 1;
-        }
-        return 0;
-    }
-    if (has_argument(count, args, "--smoke-test")) return 0;
-    bool running = true;
-    while (running) {
-        const auto origin = display.dashboard_position();
-        const auto name = RgbDiagnostics::name(sequence.pattern());
-        char title[320]{};
-        std::snprintf(title, sizeof(title),
-            "RGB %.*s (%d,%d) %s %s | Space: next, Backspace: previous, A: auto, M: mirror, IJKL: move, Esc: quit",
-            static_cast<int>(name.size()), name.data(), origin.x, origin.y,
-            sequence.automatic() ? "AUTO" : "PAUSED", display.projection_mirrored() ? "MIRRORED" : "DIRECT");
-        SDL_SetWindowTitle(session.window, title);
-        SDL_Event event{};
-        if (SDL_WaitEventTimeout(&event, 16)) {
-            if (event.type == SDL_QUIT) running = false;
-            if (event.type == SDL_KEYDOWN) {
-                const auto now = SDL_GetTicks();
-                switch (event.key.keysym.sym) {
-                case SDLK_ESCAPE: running = false; break;
-                case SDLK_SPACE:
-                case SDLK_BACKSPACE:
-                    sequence.select(event.key.keysym.sym == SDLK_SPACE
-                        ? RgbDiagnostics::next(sequence.pattern()) : RgbDiagnostics::previous(sequence.pattern()), now);
-                    sequence.set_automatic(false, now);
-                    (void)display.set_diagnostic_pattern(sequence.pattern());
-                    break;
-                case SDLK_a: sequence.set_automatic(!sequence.automatic(), now); break;
-                case SDLK_m: display.set_projection_mirrored(!display.projection_mirrored()); break;
-                case SDLK_i: case SDLK_j: case SDLK_k: case SDLK_l: {
-                    const int step = event.key.keysym.mod & KMOD_SHIFT ? 10 : 1;
-                    display.move_dashboard(
-                        event.key.keysym.sym == SDLK_j ? -step : event.key.keysym.sym == SDLK_l ? step : 0,
-                        event.key.keysym.sym == SDLK_i ? -step : event.key.keysym.sym == SDLK_k ? step : 0);
-                    break;
-                }
-                default: break;
-                }
-            } else if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED) {
-                display.refresh();
-            }
-        }
-        if (sequence.tick(SDL_GetTicks())) (void)display.set_diagnostic_pattern(sequence.pattern());
-        display.process();
-    }
-    return 0;
-}
-
 }  // namespace
 
 int main(int argument_count, char** arguments) {
@@ -308,20 +240,10 @@ int main(int argument_count, char** arguments) {
         return 1;
     }
     if (has_argument(argument_count, arguments, "--help")) {
-        std::puts("Usage: tesla_headup_simulator [--rgb | --rgb-viewport [--origin-x 0..264] [--origin-y 0..240]]\n"
-                  "  [--direct-view] [--screenshot output.bmp] [--smoke-test]\n"
-                  "  [--preview-{left-turn-signal,right-turn-signal,no-turn-signal}]\n"
-                  "  [--preview-dim-turn-signal] [--preview-right-blind-spot | --preview-both-blind-spots]\n"
-                  "  [--preview-speed 0..400] [--preview-speed-limit 1..150]\n"
-                  "  [--preview-regeneration] [--preview-park] [--preview-connected] [--preview-no-autopilot]\n"
-                  "  [--rgb-diagnostics [--diagnostic-pattern NAME]]\n"
-                  "Diagnostic patterns: red green blue white black checkerboard corners viewport.\n"
-                  "Diagnostics: Space next, Backspace previous, A auto; M and IJKL still work.\n"
-                  "RGB road_scene fills 800x480. --rgb-viewport retains movable 536x240 output.\n"
-                  "RGB viewport controls: I/J/K/L move by 1px; Shift moves 10px.\n"
-                  "Coordinates are before mirroring. M mirrors the entire output.\n"
-                  "Other controls: arrows speed, A/D/H/S signals, B blind spot, Q Autopilot,\n"
-                  "C connection, N telemetry, P power, G gear, Space speed visibility, Esc quit.");
+        std::puts("Waveshare 600x450 simulator: --direct-view --preview-road-scene\n"
+                  "--screenshot output.bmp --smoke-test --preview-speed 0..400 --preview-speed-limit 1..150\n"
+                  "Drag left/right to switch HUDs. Arrows: speed; A/D/H/S: signals; B: blind spot;\n"
+                  "C: connection; N: telemetry; P: power; G: gear; Q: Autopilot; M: mirror; Esc: quit.");
         return 0;
     }
     SdlSession session;
@@ -339,7 +261,6 @@ int main(int argument_count, char** arguments) {
     }
     display.set_projection_mirrored(
         !has_argument(argument_count, arguments, "--direct-view"));
-    if (options.diagnostics) return run_rgb_diagnostics(session, display, options, argument_count, arguments);
     tesla_headup::application::BlindSpotWarnings blind_spot_feature;
     tesla_headup::application::CenteredVehicleSpeed speed_feature;
     tesla_headup::application::TurnSignalIndicators turn_signal_feature;
@@ -460,6 +381,8 @@ int main(int argument_count, char** arguments) {
         if (has_argument(argument_count, arguments, "--preview-both-blind-spots"))
             blind_spots = tesla_headup::domain::BlindSpots::from_occupancy(true, true);
         if (parked_preview) blind_spots = tesla_headup::domain::BlindSpots::from_occupancy(false, false);
+        if (has_argument(argument_count, arguments, "--preview-no-blind-spots"))
+            blind_spots = tesla_headup::domain::BlindSpots::clear();
         blind_spot_feature.set_blind_spots(blind_spots);
         const bool connected_preview = has_argument(argument_count, arguments, "--preview-connected");
         connectivity = connected_preview ? tesla_headup::application::ConnectivityState::Ready
@@ -490,21 +413,20 @@ int main(int argument_count, char** arguments) {
         const bool received_event = SDL_WaitEventTimeout(&event, 16) != 0;
         if (received_event && event.type == SDL_QUIT) {
             running = false;
+        } else if (received_event &&
+                   (event.type == SDL_MOUSEBUTTONDOWN || event.type == SDL_MOUSEBUTTONUP ||
+                    event.type == SDL_MOUSEMOTION)) {
+            if (event.type == SDL_MOUSEMOTION) {
+                if ((event.motion.state & SDL_BUTTON_LMASK) != 0)
+                    changed = display.canvas().touch(
+                        1, event.motion.x, event.motion.y, SDL_GetTicks());
+            } else if (event.button.button == SDL_BUTTON_LEFT) {
+                changed = display.canvas().touch(
+                    event.type == SDL_MOUSEBUTTONDOWN ? 1 : 0,
+                    event.button.x, event.button.y, SDL_GetTicks());
+            }
         } else if (received_event && event.type == SDL_KEYDOWN) {
             switch (event.key.keysym.sym) {
-            case SDLK_i:
-            case SDLK_j:
-            case SDLK_k:
-            case SDLK_l: {
-                const int step = event.key.keysym.mod & KMOD_SHIFT ? 10 : 1;
-                display.move_dashboard(
-                    event.key.keysym.sym == SDLK_j ? -step :
-                        event.key.keysym.sym == SDLK_l ? step : 0,
-                    event.key.keysym.sym == SDLK_i ? -step :
-                        event.key.keysym.sym == SDLK_k ? step : 0);
-                changed = true;
-                break;
-            }
             case SDLK_ESCAPE:
                 running = false;
                 break;

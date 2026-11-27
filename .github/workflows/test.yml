@@ -55,64 +55,15 @@ jobs:
         run: python3 -m unittest discover -s scripts/tests -v
 
   firmware-build:
-    name: ESP32-S3 firmware build (${{ matrix.name }})
+    name: ESP32-S3 firmware build (${{ matrix.layout }}-${{ matrix.mode }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: true_hud
-            board: h619
-            layout: true_hud
-            mode: normal
-            sdkconfig: sdkconfig.true_hud
-          - name: road_scene
-            board: h619
-            layout: road_scene
-            mode: normal
-            sdkconfig: sdkconfig.road_scene
-          - name: display_self_test
-            board: h619
-            layout: road_scene
-            mode: display_self_test
-            sdkconfig: sdkconfig.display_self_test
-          - name: devkitc_n32r16v
-            board: devkitc_n32r16v
-            layout: true_hud
-            mode: board_bring_up
-            sdkconfig: sdkconfig.devkitc_n32r16v
-          - name: rgb_true_hud
-            board: devkitc_n32r16v
-            layout: true_hud
-            mode: normal
-            sdkconfig: sdkconfig.devkitc_n32r16v.true_hud
-          - name: rgb_road_scene
-            board: devkitc_n32r16v
-            layout: road_scene
-            mode: normal
-            sdkconfig: sdkconfig.devkitc_n32r16v.road_scene
-          - name: rgb_self_test_true_hud
-            board: devkitc_n32r16v
-            layout: true_hud
-            mode: display_self_test
-            sdkconfig: sdkconfig.devkitc_n32r16v.self_test_true_hud
-          - name: rgb_self_test_road_scene
-            board: devkitc_n32r16v
-            layout: road_scene
-            mode: display_self_test
-            sdkconfig: sdkconfig.devkitc_n32r16v.self_test_road_scene
-          - name: rgb_diagnostics_true_hud
-            board: devkitc_n32r16v
-            layout: true_hud
-            mode: rgb_diagnostics
-            sdkconfig: sdkconfig.devkitc_n32r16v.diagnostics_true_hud
-          - name: rgb_diagnostics_road_scene
-            board: devkitc_n32r16v
-            layout: road_scene
-            mode: rgb_diagnostics
-            sdkconfig: sdkconfig.devkitc_n32r16v.diagnostics_road_scene
+        layout: [true_hud, road_scene]
+        mode: [normal, demo, display_self_test]
 
     steps:
       - name: Check out repository
@@ -126,9 +77,8 @@ jobs:
           path: firmware
           command: >-
             idf.py
-            -B build-${{ matrix.name }}
-            -DSDKCONFIG=${{ matrix.sdkconfig }}
-            -DTESLA_HEADUP_BOARD_PROFILE=${{ matrix.board }}
+            -B build-${{ matrix.layout }}-${{ matrix.mode }}
+            -DTESLA_HEADUP_BOARD_PROFILE=waveshare_241_v2
             -DTESLA_HEADUP_DASHBOARD_LAYOUT=${{ matrix.layout }}
             -DTESLA_HEADUP_FIRMWARE_MODE=${{ matrix.mode }}
             build
@@ -136,7 +86,7 @@ jobs:
       - name: Enforce firmware size budget
         run: >-
           python3 scripts/check_firmware_size.py
-          firmware/build-${{ matrix.name }}/tesla_headup_firmware.bin
+          firmware/build-${{ matrix.layout }}-${{ matrix.mode }}/tesla_headup_firmware.bin
           --max-bytes 1179648
 
   simulator-smoke-test:
@@ -175,26 +125,5 @@ jobs:
       - name: Build
         run: cmake --build build-simulator --parallel 2
 
-      - name: Test LVGL canvases and SDL output transports
-        run: >-
-          ctest --test-dir build-simulator
-          --output-on-failure
-          --tests-regex 'tesla_headup_(lvgl_dashboard_canvas|rgb_dashboard|sdl_display)_tests|tesla_headup_rgb_.*smoke'
-
-      - name: Render RGB565 smoke frame
-        env:
-          SDL_VIDEODRIVER: dummy
-        run: >-
-          ./build-simulator/simulator/tesla_headup_simulator
-          --direct-view
-          --screenshot build-simulator/smoke-test-${{ matrix.layout }}.bmp
-
-      - name: Render Newhaven RGB smoke frames
-        env:
-          SDL_VIDEODRIVER: dummy
-        run: |
-          ./build-simulator/simulator/tesla_headup_simulator --rgb --direct-view --screenshot build-simulator/rgb-direct-${{ matrix.layout }}.bmp
-          ./build-simulator/simulator/tesla_headup_simulator --rgb --screenshot build-simulator/rgb-mirrored-${{ matrix.layout }}.bmp
-          ./build-simulator/simulator/tesla_headup_simulator --rgb-viewport --direct-view --origin-x 17 --origin-y 33 --screenshot build-simulator/rgb-compact-${{ matrix.layout }}.bmp
-          ./build-simulator/simulator/tesla_headup_simulator --rgb-diagnostics --direct-view --diagnostic-pattern corners --screenshot build-simulator/rgb-corners-${{ matrix.layout }}.bmp
-          ./build-simulator/simulator/tesla_headup_simulator --rgb-diagnostics --diagnostic-pattern viewport --origin-x 17 --origin-y 33 --screenshot build-simulator/rgb-viewport-${{ matrix.layout }}.bmp
+      - name: Test both layouts and SDL output
+        run: ctest --test-dir build-simulator --output-on-failure

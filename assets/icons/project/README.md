@@ -24,7 +24,7 @@ The right PNG is mirrored from the finished left PNG for exact pixel symmetry.
 Both final images are 32 x 30 RGBA with the established green `#35D774`,
 transparent surroundings and antialiased edges. The existing LVGL image symbols,
 positioning and bright/dim blink behavior remain compatible. Both layouts use
-these final-size descriptors without runtime SVG rendering or image scaling.
+these final-size descriptors without runtime SVG rendering; Road Scene scales individual arrows to fit the panel.
 
 From the repository root:
 
@@ -36,14 +36,13 @@ python3 scripts/generate_indicator_images.py --check
 ```
 
 Prepared PNGs live in `prepared/`; the shared RGB565A8 descriptors live in
-`components/adapters/lvgl_rm67162/assets/indicator_images.cpp`. The original
+`components/adapters/lvgl_dashboard/assets/indicator_images.cpp`. The original
 manual-sourced turn-arrow PNGs and legacy simulator bitmap have been removed.
 
 ## Autopilot artwork
 
-The compact 38 x 36 and native 77 x 72 road-scene badges are generated from
-project geometry by `native_autopilot()`. They are project-created artwork
-covered by the root license and attribution notice.
+Road Scene uses the approved 44×43 badge in
+`assets/vehicles/juniper-stealth-grey`, imported with the Rive artwork.
 
 ## Blind-spot artwork
 

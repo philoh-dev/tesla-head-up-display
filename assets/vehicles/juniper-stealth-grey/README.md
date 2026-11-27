@@ -1,0 +1,35 @@
+# Model Y Juniper Stealth Grey
+
+`source/` contains byte-for-byte copies of the approved PNGs from the local
+`tesla-hud-rive-dashboard/assets/vehicle/model-y-juniper-stealth-grey/approved/`
+directory. `source-sha256.json` records their hashes. The sources include the
+elevated rear ego view, Park view, grey/red adjacent vehicles and Autopilot badge.
+
+The source project's CREDITS.md describes these as generated illustrative
+artwork guided by the user's vehicle-display photos, rather than official Tesla
+renders. Tesla names and designs remain the property of their respective owners.
+
+Prepare the derivatives using `python scripts/prepare_juniper_assets.py` and
+generate the compressed RGB565A8 descriptors using
+`python scripts/generate_indicator_images.py`. Pillow is required. Preparation
+preserves alpha, uses Lanczos resizing and mirrors the adjacent vehicle for the
+right lane. It does not recolor or synthesize artwork.
+
+The wide Road Scene follows the Rive Juniper composition in native 800×480
+coordinates, mapped once to native pixel positions with a footer anchored to
+the bottom of the Waveshare 600×450 surface. The ego and badge are reduced to
+88×108 and 44×43 native pixels respectively. The
+lane geometry uses the source `road_projection_cache.py` values: 86–398 vertical
+range, 86–166 lane width, and 10.365 metres per animation cycle. The supplied
+live dashboard photo (`29712.jpg`) refines the visible treatment to four long
+dashes plus the entering sample, a 0.72 dash ratio, a 1.25 perspective exponent,
+and feathered ends on each stroke. Occupied outer boundaries are
+solid; indicating toward an occupied lane turns its inner markings and car red.
+The power bar remains 300 panel pixels wide and is now 9 pixels tall. The footer
+keeps its 54-pixel height; the battery, percentage, gear and badge are enlarged
+within it. Speed-limit rings remain red while
+Autopilot controls lane styling.
+
+Cruise set speed, odometer and phone battery are omitted because this client's
+dashboard output does not currently expose them. Values shown in screenshots
+come from simulator telemetry.

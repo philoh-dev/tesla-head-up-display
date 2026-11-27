@@ -1,14 +1,4 @@
 dependencies:
-  crosser/esp-lcd-panel-rm67162:
-    component_hash: 5a42a63c41455723811d1fea230d100235282fcc9c9587da55e1ab1241636bd6
-    dependencies:
-    - name: idf
-      require: private
-      version: '>=5.0'
-    source:
-      registry_url: https://components.espressif.com/
-      type: service
-    version: 0.3.0
   idf:
     source:
       type: idf
@@ -21,9 +11,8 @@ dependencies:
       type: service
     version: 9.3.0
 direct_dependencies:
-- crosser/esp-lcd-panel-rm67162
 - idf
 - lvgl/lvgl
-manifest_hash: 1dc041ab132b90e064b0ef0c8387385b0c243d5e330df6325348d8ff6f1dc438
+manifest_hash: 34828bf484f53c04035cd0137f6d5b1226381b8dd4532daadee92171e59088ad
 target: esp32s3
 version: 2.0.0

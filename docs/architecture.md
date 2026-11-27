@@ -22,13 +22,9 @@ The domain depends only on the C++ standard library subset selected for the
 target. Application code depends on the domain and port interfaces. Adapters
 implement ports and may depend on ESP-IDF or third-party libraries.
 
-The `devkitc_n32r16v` profile selects `adapters/lvgl_rgb`: ESP-IDF LCD/RGB,
-double PSRAM scanout buffers, native 800×480 road-scene rendering or an
-adjustable 536×240 viewport for compact rendering.
-It reuses the selected LVGL canvas/assets in `lvgl_rm67162` without compiling
-the RM67162 transport. H619 keeps its existing QSPI path. Both transports apply
-projection mirroring only at the final output boundary; no RGB/RTOS details
-enter application or domain code.
+The only hardware display adapter is `lvgl_rm690b0`, for Waveshare Rev2.0.
+Shared `lvgl_dashboard` owns both native 600×450 canvases and runtime switching.
+The SDL simulator uses those same canvases with a software RGB565 output.
 
 ## Bounded context
 
@@ -133,8 +129,8 @@ Implemented adapters include:
 
 - DashKit BLE scanning, connection, and notifications;
 - DashKit framing and CAN-signal decoding;
-- LVGL-based rendering on the RM67162 display;
-- ESP-IDF/NimBLE, NVS settings, bounded diagnostic logging, and RM67162 output;
+- LVGL-based rendering on the RM690B0 display;
+- ESP-IDF/NimBLE, NVS settings, bounded diagnostic logging, and RM690B0 output;
 - deterministic host fakes used by tests and simulation.
 
 ## Anti-corruption layer
@@ -187,11 +183,10 @@ components/
     esp_nimble/
     esp_nvs_settings/
     esp_diagnostics/
-    lvgl_rm67162/
-    lvgl_rgb/
+    lvgl_dashboard/
+    lvgl_rm690b0/
 firmware/
-  boards/h619/
-  boards/devkitc_n32r16v/
+  boards/waveshare_241_v2/
   layouts/
   main/
 simulator/

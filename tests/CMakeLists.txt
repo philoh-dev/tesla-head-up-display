@@ -4,12 +4,10 @@ add_executable(tesla_headup_tests
     unit/blind_spot_warnings_test.cpp
     unit/battery_charge_pipeline_test.cpp
     unit/can_frame_diagnostics_test.cpp
-    unit/devkitc_board_profile_test.cpp
-    unit/rgb_frame_test.cpp
-    unit/rgb_diagnostics_test.cpp
     unit/dashboard_test.cpp
     unit/dashboard_settings_applier_test.cpp
     unit/display_self_test_source_test.cpp
+    unit/dashpilot_demo_source_test.cpp
     unit/dashkit_connection_test.cpp
     unit/dashkit_packet_parser_test.cpp
     unit/dashkit_status_mapper_test.cpp
@@ -40,9 +38,7 @@ target_link_libraries(tesla_headup_tests PRIVATE
     tesla_headup_settings
 )
 target_compile_features(tesla_headup_tests PRIVATE cxx_std_20)
-target_include_directories(tesla_headup_tests PRIVATE fixtures support
-    "${CMAKE_CURRENT_LIST_DIR}/../components/adapters/lvgl_rgb/include"
-    "${CMAKE_CURRENT_LIST_DIR}/../firmware/boards/devkitc_n32r16v")
+target_include_directories(tesla_headup_tests PRIVATE fixtures support)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(tesla_headup_tests PRIVATE

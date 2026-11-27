@@ -1,11 +1,8 @@
 #include "sdkconfig.h"
-#if CONFIG_TESLA_HEADUP_DISPLAY_RGB
-#include "tesla_headup/adapters/lvgl_rgb/newhaven_rgb_display.hpp"
-#else
-#include "tesla_headup/adapters/lvgl_rm67162/rm67162_display.hpp"
-#endif
+#include "tesla_headup/adapters/lvgl_rm690b0/rm690b0_display.hpp"
 #include "tesla_headup/adapters/esp_nvs_settings/esp_nvs_settings_store.hpp"
 #include "tesla_headup/application/hud_runtime/display_self_test_source.hpp"
+#include "tesla_headup/application/hud_runtime/dashpilot_demo_source.hpp"
 
 #if !CONFIG_TESLA_HEADUP_DISPLAY_SELF_TEST
 #include "tesla_headup/adapters/dashkit_ble/dashkit_connection.hpp"
@@ -191,14 +188,14 @@ extern "C" void app_main() {
     // adapter remembers the request and begins scanning from its sync callback.
     dashkit_connection.start(now());
 #else
+#ifdef TESLA_HEADUP_DASHPILOT_DEMO
+    ESP_LOGW(tag, "DashPilot driving demo active (90s loop, 10Hz); DashKit BLE is disabled");
+#else
     ESP_LOGW(tag, "Display self-test active; DashKit BLE is disabled");
 #endif
-
-#if CONFIG_TESLA_HEADUP_DISPLAY_RGB
-    static tesla_headup::platform::NewhavenRgbDisplay display;
-#else
-    static tesla_headup::platform::Rm67162Display display;
 #endif
+
+static tesla_headup::platform::Rm690b0Display display;
 #if CONFIG_TESLA_HEADUP_DISPLAY_SELF_TEST
     display.set_projection_mirrored(self_test_projection_mirrored);
     ESP_ERROR_CHECK(
@@ -278,8 +275,12 @@ extern "C" void app_main() {
                         ? ESP_OK
                         : ESP_ERR_INVALID_STATE);
 #if CONFIG_TESLA_HEADUP_DISPLAY_SELF_TEST
+#ifdef TESLA_HEADUP_DASHPILOT_DEMO
+    static tesla_headup::application::DashPilotDemoSource self_test_source{telemetry};
+#else
     static tesla_headup::application::DisplaySelfTestSource self_test_source{
         telemetry};
+#endif
     const auto initial_time = now();
     (void)system_status_presenter.set_connectivity(
         tesla_headup::application::ConnectivityState::Ready, initial_time);
@@ -296,6 +297,15 @@ extern "C" void app_main() {
 #if CONFIG_TESLA_HEADUP_DISPLAY_SELF_TEST
         if (self_test_source.tick(loop_now)) {
             (void)system_status_presenter.on_telemetry_received(loop_now);
+#ifdef TESLA_HEADUP_DASHPILOT_DEMO
+            static tesla_headup::application::TelemetryTime next_demo_log{};
+            if (loop_now >= next_demo_log) {
+                const auto demo_speed = telemetry.vehicle_speed(loop_now);
+                ESP_LOGI(tag, "DashPilot demo speed=%u km/h", static_cast<unsigned>(
+                    demo_speed.current_value->kilometres_per_hour()));
+                next_demo_log = loop_now + std::chrono::seconds{5};
+            }
+#endif
         }
 #else
         ble_central.process_events();
@@ -313,6 +323,9 @@ extern "C" void app_main() {
         (void)battery_charge_presenter.refresh(loop_now);
         (void)render_scheduler.tick(loop_now);
         display.process();
+        if (display.canvas().take_layout_changed()) {
+            render_scheduler.request_render();
+        }
         vTaskDelay(pdMS_TO_TICKS(event_loop_period));
     }
 }

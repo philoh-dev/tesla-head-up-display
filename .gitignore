@@ -3,13 +3,9 @@
 /firmware/build/
 /firmware/build-*/
 /firmware/managed_components/
-/firmware/sdkconfig
-/firmware/sdkconfig.display-self-test
-/firmware/sdkconfig.minimal
-/firmware/sdkconfig.road_scene
-/firmware/sdkconfig.road-scene
-/firmware/sdkconfig.devkitc_n32r16v*
+/firmware/sdkconfig*
 /.cache/
+/.codex-remote-attachments/
 /compile_commands.json
 /.vscode/
 # macOS Finder metadata in the repository root and every subdirectory.

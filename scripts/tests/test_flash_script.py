@@ -11,6 +11,22 @@ POWERSHELL = shutil.which('pwsh') or shutil.which('powershell')
 
 @unittest.skipUnless(POWERSHELL, 'PowerShell is required for Windows launcher checks')
 class FlashScriptTests(unittest.TestCase):
+    def test_demo_plan_uses_waveshare_and_road_scene_without_a_monitor(self):
+        result = self.plan('COM6', '-Board', 'waveshare_241_v2', '-Layout', 'road_scene',
+                           '-Mode', 'demo', '-NoMonitor')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('build-flash-waveshare_241_v2-road_scene-demo', result.stdout)
+        self.assertIn('-DTESLA_HEADUP_FIRMWARE_MODE=demo', result.stdout)
+        self.assertIn("'-p' 'COM6'", result.stdout)
+        self.assertNotIn("'monitor'", result.stdout)
+
+    def test_waveshare_plans_select_revision_and_isolated_build(self):
+        for board in ("waveshare_241_v2",):
+            result = self.plan("-Board", board, "-BuildOnly")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"-DTESLA_HEADUP_BOARD_PROFILE={board}", result.stdout)
+            self.assertIn(f"build-flash-{board}-true_hud-normal", result.stdout)
+
     def plan(self, *arguments):
         # The script must resolve the repository from its own path, not the cwd.
         with tempfile.TemporaryDirectory() as directory:
@@ -24,10 +40,10 @@ class FlashScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = [line for line in result.stdout.splitlines() if line.startswith('& ')]
         self.assertEqual(len(commands), 3)
-        self.assertIn('-DTESLA_HEADUP_BOARD_PROFILE=h619', commands[0])
+        self.assertIn('-DTESLA_HEADUP_BOARD_PROFILE=waveshare_241_v2', commands[0])
         self.assertIn('-DIDF_TARGET=esp32s3', commands[0])
         self.assertIn('-DTESLA_HEADUP_DASHBOARD_LAYOUT=true_hud', commands[0])
-        self.assertIn('build-flash-h619-true_hud-normal', commands[0])
+        self.assertIn('build-flash-waveshare_241_v2-true_hud-normal', commands[0])
         self.assertIn('sdkconfig', commands[0])
         self.assertIn('check_firmware_size.py', commands[1])
         self.assertIn('1179648', commands[1])
@@ -36,11 +52,11 @@ class FlashScriptTests(unittest.TestCase):
 
     def test_layouts_and_modes_have_isolated_builds(self):
         for layout in ('true_hud', 'road_scene'):
-            for mode in ('normal', 'display_self_test'):
+            for mode in ('normal', 'demo', 'display_self_test'):
                 with self.subTest(layout=layout, mode=mode):
                     result = self.plan('-Layout', layout, '-Mode', mode)
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn(f'build-flash-h619-{layout}-{mode}', result.stdout)
+                    self.assertIn(f'build-flash-waveshare_241_v2-{layout}-{mode}', result.stdout)
                     self.assertIn(f'-DTESLA_HEADUP_FIRMWARE_MODE={mode}', result.stdout)
 
     def test_port_autodetection_and_custom_baud_without_monitor(self):
@@ -60,7 +76,7 @@ class FlashScriptTests(unittest.TestCase):
 
     def test_invalid_layout_mode_and_baud_are_rejected(self):
         for arguments in (('-Layout', '../other'), ('-Layout', 'minimal'), ('-Mode', 'board_bring_up'),
-                          ('-Baud', '0')):
+                          ('-Baud', '0'), ('-Board', 'unsupported')):
             with self.subTest(arguments=arguments):
                 self.assertNotEqual(self.plan(*arguments).returncode, 0)
 
@@ -77,7 +93,7 @@ class FlashScriptTests(unittest.TestCase):
                 capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(f"'{checkout / 'firmware'}'", result.stdout)
-            self.assertIn(f"'-DSDKCONFIG={checkout / 'build-flash-h619-true_hud-normal' / 'sdkconfig'}'",
+            self.assertIn(f"'-DSDKCONFIG={checkout / 'build-flash-waveshare_241_v2-true_hud-normal' / 'sdkconfig'}'",
                           result.stdout)
 
     def test_missing_sdk_stops_before_build_or_flash(self):

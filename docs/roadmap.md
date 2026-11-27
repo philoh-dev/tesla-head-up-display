@@ -5,15 +5,14 @@ repository buildable, tested, and documented.
 
 ## Milestone 0: foundation
 
-- [x] Confirm and configure the non-touch H619 board variant.
+- [x] Select Waveshare ESP32-S3-Touch-AMOLED-2.41 Rev2.0 as the sole board.
 - Confirm Tesla model/year.
 - [x] Select and pin ESP-IDF and display dependencies.
 - [x] Scaffold the first C++ component boundary and host build.
 - [x] Implement and test the hardware-independent BLE connection state machine.
 - Configure formatting and static analysis.
 - [x] Configure tests, firmware size enforcement, and CI.
-- [x] Validate the production RM67162 transport and LVGL dashboard on H619
-  hardware.
+- [x] Exercise the RM690B0 display, FT6336 touch and both HUD layouts on Waveshare V2.
 
 Exit criterion: a tested domain library and a reproducible firmware build that
 renders a hardware test screen.
@@ -43,7 +42,7 @@ speed as current.
 - [x] Add modular left, right, and hazard-warning indicator visuals.
 - [x] Remove unused exterior-light telemetry, decoders and indicators pending
   DashKit support.
-- [x] Add compile-time selectable true-HUD and road-scene layouts.
+- [x] Add True HUD and Road Scene with touch switching and configurable initial layout.
 - Add adaptive-cruise status and set speed where available.
 - [x] Add freshness-aware fused speed-limit decoding and presentation.
 - [x] Decode battery electrical state and power limits and drive the road-scene

@@ -9,7 +9,7 @@ from fontTools.varLib.instancer import instantiateVariableFont
 
 ROOT = Path(__file__).resolve().parents[1]
 FONTS = ROOT / 'assets/fonts'
-OUTPUT = ROOT / 'components/adapters/lvgl_rm67162/assets'
+OUTPUT = ROOT / 'components/adapters/lvgl_dashboard/assets'
 
 def prepare(weight, name, optical_size):
     font = instantiateVariableFont(TTFont(FONTS / 'Inter-Variable.ttf'),
@@ -46,15 +46,14 @@ def main():
     regular = prepare(400, 'Regular', 32)
     medium = prepare(500, 'Medium', 14)
     semibold = prepare(600, 'SemiBold', 14)
-    fonts = [(regular,64,'tesla_headup_inter_regular_64','0x30-0x39'),
-             (regular,100,'tesla_headup_inter_regular_100','0x30-0x39'),
-             (regular,110,'tesla_headup_inter_regular_110','0x30-0x39'),
-             (medium,16,'tesla_headup_inter_medium_16','0x20-0x7e'),
-             (medium,18,'tesla_headup_inter_medium_18','0x20-0x7e'),
-             (medium,24,'tesla_headup_inter_medium_24','0x20-0x7e'),
-             (semibold,18,'tesla_headup_inter_semibold_18','0x30-0x39'),
-             (semibold,24,'tesla_headup_inter_semibold_24','0x20-0x7e'),
-             (semibold,40,'tesla_headup_inter_semibold_40','0x30-0x39,0x41,0x4d,0x58')]
+    fonts = [
+        (medium,18,'tesla_headup_inter_medium_18','0x20-0x7e'),
+        (medium,24,'tesla_headup_inter_medium_24','0x20-0x7e'),
+        (semibold,18,'tesla_headup_inter_semibold_18','0x30-0x39'),
+        (semibold,30,'tesla_headup_inter_semibold_30','0x30-0x39'),
+        (regular,83,'tesla_headup_inter_regular_83','0x30-0x39'),
+        (regular,160,'tesla_headup_inter_regular_160','0x30-0x39'),
+    ]
     for source,size,symbol,chars in fonts:
         command = [args.node,str(args.converter)] if args.converter else [shutil.which('npx') or 'npx','--yes','lv_font_conv@1.5.3']
         command += ['--font',source.relative_to(ROOT).as_posix(),'--range',chars,'--size',str(size),'--bpp','4',
@@ -62,6 +61,8 @@ def main():
                     '--lv-include','lvgl.h','--lv-font-name',symbol,
                     '--output',(OUTPUT/f'{symbol}.c').relative_to(ROOT).as_posix()]
         subprocess.run(command,check=True,cwd=ROOT)
+        output = OUTPUT / f'{symbol}.c'
+        output.write_text(output.read_text(encoding='utf-8').rstrip() + '\n', encoding='utf-8')
         print(f"Generated {symbol}: Inter {source.stem.replace('Inter-', '')}, {size}px, tabular digits")
 if __name__ == '__main__':
     main()

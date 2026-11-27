@@ -45,8 +45,8 @@ class AssetCompressionTests(unittest.TestCase):
         except ImportError:
             self.skipTest("Pillow required for native asset checks")
         total = 0
-        paths = list((ROOT / "assets/vehicles/prepared").glob("*-wide.png"))
-        paths += [ROOT / "assets/icons/project/prepared/autopilot-road-scene-wide.png"]
+        paths = list((ROOT / "assets/vehicles/juniper-stealth-grey/prepared").glob("*.png"))
+        self.assertEqual(len(paths), 7)
         for path in paths:
             with Image.open(path) as image:
                 colors, alpha = bytearray(), bytearray()
@@ -58,20 +58,3 @@ class AssetCompressionTests(unittest.TestCase):
             self.assertEqual(expand(packed), raw)
             total += len(packed)
         self.assertLess(total, 225000)
-
-    def test_compact_park_retains_exact_rgb565_colors_and_alpha(self):
-        try:
-            from PIL import Image
-        except ImportError:
-            self.skipTest("Pillow required for asset checks")
-        with Image.open(ROOT / "assets/vehicles/prepared/road-scene-park.png") as image:
-            self.assertEqual(image.size, (256, 160))
-            colors, alpha = bytearray(), bytearray()
-            for r, g, b, a in image.convert("RGBA").get_flattened_data():
-                colors.extend((((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)).to_bytes(2, "little"))
-                alpha.append(a)
-        raw = bytes(colors + alpha)
-        packed = module.compress_block(raw)
-        self.assertEqual(len(raw), 122880)
-        self.assertEqual(expand(packed), raw)
-        self.assertLess(len(packed), len(raw))

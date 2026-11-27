@@ -1,6 +1,11 @@
 #include "test.hpp"
 #include "lvgl_sdl_display.hpp"
+#include "tesla_headup/application/dashboard/dashboard.hpp"
+#include "tesla_headup/application/dashboard/centered_vehicle_speed.hpp"
+#include "tesla_headup/application/dashboard/speed_limit_indicator.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 
+#include <algorithm>
 #include <climits>
 #include <filesystem>
 #include <initializer_list>
@@ -10,7 +15,6 @@
 namespace {
 using tesla_headup::simulator::LvglSdlDisplay;
 using tesla_headup::simulator::PreviewOptions;
-using tesla_headup::platform::RgbFrame;
 
 PreviewOptions parse(std::initializer_list<const char*> arguments) {
     return PreviewOptions::parse(static_cast<int>(arguments.size()), arguments.begin());
@@ -28,6 +32,8 @@ public:
         CHECK(renderer_);
         display = std::make_unique<LvglSdlDisplay>(*renderer_, options);
         CHECK_EQ(display->ready(), expect_ready);
+        if (expect_ready && !options.preview_road_scene)
+            (void)display->canvas().select_layout(tesla_headup::platform::DashboardLayout::TrueHud);
         lv_tick_set_cb([]() -> std::uint32_t { return 0; });
         display->set_projection_mirrored(false);
     }
@@ -70,43 +76,213 @@ void draw(LvglSdlDisplay& display, std::string_view speed = "135") {
     display.refresh();
 }
 
-std::vector<std::uint16_t> logical_frame(std::string_view speed = "135") {
-    Fixture fixture;
-    draw(*fixture.display, speed);
-    return fixture.pixels();
-}
-
-TEST_CASE("simulator defaults stay LilyGO and RGB placement is order independent") {
-    auto options = parse({"simulator"});
+TEST_CASE("Waveshare simulator renders all 600x450 pixels and mirrors the completed frame") {
+    const auto options = parse({"simulator", "--waveshare"});
     CHECK(options.error.empty());
-    CHECK(!options.rgb);
-    CHECK_EQ(options.output_width(), 536);
-    CHECK_EQ(options.output_height(), 240);
-    options = parse({"simulator", "--rgb-viewport"});
-    CHECK(options.rgb);
-    CHECK_EQ(options.output_width(), 800);
-    CHECK_EQ(options.output_height(), 480);
-    CHECK_EQ(options.origin.x, 132);
-    CHECK_EQ(options.origin.y, 0);
-    options = parse({"simulator", "--origin-x", "17", "--origin-y", "33", "--rgb-viewport"});
-    CHECK(options.error.empty());
-    CHECK_EQ(options.origin.x, 17);
-    CHECK_EQ(options.origin.y, 33);
-    options = parse({"simulator", "--rgb-viewport", "--origin-x", "264", "--origin-y", "240"});
-    CHECK(options.error.empty());
-    options = parse({"simulator", "--screenshot", "--rgb"});
-    CHECK(!options.rgb); // Do not interpret a filename as an option.
-}
-
-TEST_CASE("simulator rejects missing malformed overflowing and non-fitting RGB origins") {
-    for (const char* value : {"", "abc", "1.5", "1x", "2147483648", "-2147483649",
-                              "-1", "265"}) {
-        CHECK(!parse({"simulator", "--rgb", "--origin-x", value}).error.empty());
+    CHECK_EQ(options.output_width(), 600);
+    CHECK_EQ(options.output_height(), 450);
+    Fixture fixture{options};
+    draw(*fixture.display, "400");
+    const auto direct = fixture.pixels();
+    CHECK_EQ(direct.size(), 600U * 450U);
+    CHECK(std::any_of(direct.begin(), direct.end(), [](auto pixel) { return pixel != 0; }));
+    fixture.display->set_projection_mirrored(true);
+    fixture.display->refresh();
+    const auto mirrored = fixture.pixels();
+    for (int y = 0; y < 450; ++y) {
+        for (int x = 0; x < 600; ++x) {
+            CHECK_EQ(mirrored[y * 600 + x], direct[y * 600 + 599 - x]);
+        }
     }
-    CHECK(!parse({"simulator", "--rgb", "--origin-y", "241"}).error.empty());
-    CHECK(!parse({"simulator", "--rgb", "--origin-y"}).error.empty());
-    CHECK(!parse({"simulator", "--origin-x", "0"}).error.empty());
-    CHECK(!parse({"simulator", "--origin-y", "0"}).error.empty());
+}
+
+TEST_CASE("Waveshare simulator rejects incompatible RGB modes") {
+    for (const auto arguments : {
+        std::initializer_list<const char*>{"simulator", "--waveshare", "--rgb"},
+        {"simulator", "--waveshare", "--rgb-diagnostics"},
+        {"simulator", "--waveshare", "--origin-x", "0"}}) {
+        CHECK(!parse(arguments).error.empty());
+    }
+}
+
+TEST_CASE("horizontal swipe recognition ignores taps vertical motion slow drags and multiple fingers") {
+    using tesla_headup::platform::SwipeGesture;
+    SwipeGesture swipe;
+    CHECK(!swipe.update(1, 100, 200, 0));
+    CHECK(!swipe.update(0, 100, 200, 100)); // Tap.
+    CHECK(!swipe.update(1, 100, 200, 200));
+    CHECK(!swipe.update(1, 110, 320, 300));
+    CHECK(!swipe.update(0, 110, 320, 400)); // Vertical.
+    CHECK(!swipe.update(1, 100, 200, 500));
+    CHECK(!swipe.update(1, 300, 210, 600));
+    CHECK(swipe.update(0, 300, 210, 700));
+    CHECK(!swipe.update(0, 300, 210, 710)); // One switch per release.
+    CHECK(!swipe.update(1, 300, 200, 800));
+    CHECK(!swipe.update(1, 100, 210, 900));
+    CHECK(swipe.update(0, 100, 210, 1000)); // Other direction.
+    CHECK(!swipe.update(1, 100, 200, 1100));
+    CHECK(!swipe.update(1, 300, 200, 2700));
+    CHECK(!swipe.update(0, 300, 200, 2800)); // Slow.
+    CHECK(!swipe.update(1, 100, 200, 3000));
+    CHECK(!swipe.update(2, 200, 200, 3100));
+    CHECK(!swipe.update(1, 300, 200, 3200));
+    CHECK(!swipe.update(0, 300, 200, 3300));
+    CHECK(!swipe.update(1, 100, 200, 3400));
+    swipe.cancel(); // I2C failure.
+    CHECK(!swipe.update(1, 300, 200, 3500));
+    CHECK(!swipe.update(0, 300, 200, 3600));
+    CHECK(!swipe.update(1, 100, 200, UINT32_MAX - 100));
+    CHECK(!swipe.update(1, 300, 200, 0));
+    CHECK(swipe.update(0, 300, 200, 100)); // Clock wrap.
+}
+
+TEST_CASE("Waveshare swipes switch both HUDs repeatedly through the same dashboard output port") {
+    using namespace tesla_headup;
+    Fixture fixture{parse({"simulator", "--waveshare"})};
+    auto& canvas = fixture.display->canvas();
+    CHECK(canvas.select_layout(platform::DashboardLayout::TrueHud) ||
+          canvas.layout() == platform::DashboardLayout::TrueHud);
+    application::CenteredVehicleSpeed speed;
+    speed.set_speed(domain::VehicleSpeed::from_kilometres_per_hour(88).value());
+    application::Dashboard dashboard{canvas};
+    application::SpeedLimitIndicator limit;
+    CHECK(dashboard.add_feature(speed));
+    CHECK(dashboard.add_feature(limit));
+    dashboard.render();
+    fixture.display->refresh();
+    const auto initial = fixture.pixels();
+    auto* screen = lv_display_get_screen_active(lv_display_get_default());
+    for (unsigned cycle = 0; cycle < 12; ++cycle) {
+        const auto now = cycle * 1000;
+        CHECK(!canvas.touch(1, 400, 200, now));
+        CHECK(!canvas.touch(1, 100, 210, now + 100));
+        CHECK(canvas.touch(0, 100, 210, now + 200));
+        CHECK_EQ(canvas.layout(), platform::DashboardLayout::RoadScene);
+        CHECK(canvas.take_layout_changed());
+        CHECK(!canvas.take_layout_changed());
+        dashboard.render();
+        fixture.display->refresh();
+        const auto road = fixture.pixels();
+        CHECK(road != initial);
+        CHECK_EQ(road[50 * 600 + 300], 0U); // Black stage background.
+        CHECK(std::count(road.begin(), road.end(),
+            lv_color_to_u16(lv_color_hex(0xE02020))) > 100); // Red speed-limit ring.
+        CHECK(platform::assets::road_scene_vehicle_image.data != nullptr);
+        CHECK_EQ(lv_obj_get_child_count(screen), 1U);
+        CHECK(!canvas.touch(1, 100, 200, now + 300));
+        CHECK(!canvas.touch(1, 400, 210, now + 400));
+        CHECK(canvas.touch(0, 400, 210, now + 500));
+        CHECK_EQ(canvas.layout(), platform::DashboardLayout::TrueHud);
+        dashboard.render();
+        fixture.display->refresh();
+        CHECK(fixture.pixels() == initial); // Same telemetry after every switch.
+        CHECK(platform::assets::road_scene_vehicle_image.data == nullptr);
+        CHECK_EQ(lv_obj_get_child_count(screen), 1U);
+    }
+}
+
+TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer power from its badge") {
+    using namespace tesla_headup;
+    Fixture fixture{parse({"simulator", "--waveshare"})};
+    auto& canvas = fixture.display->canvas();
+    CHECK(canvas.select_layout(platform::DashboardLayout::RoadScene));
+    static std::uint32_t clock = 0;
+    clock = 0;
+    lv_tick_set_cb([] { return clock; });
+    const auto render = [&](int power, std::string_view gear) {
+        using namespace application;
+        canvas.begin_frame();
+        canvas.draw_text({.text="130", .role=TextRole::PrimaryValue});
+        canvas.draw_text({.text="km/h", .role=TextRole::Unit});
+        canvas.draw_text({.text="130", .role=TextRole::SpeedLimit});
+        canvas.draw_text({.text=gear, .role=TextRole::Gear});
+        canvas.draw_symbol({.symbol=Symbol::Autopilot, .role=SymbolRole::Autopilot,
+                            .visible=true, .illuminated=true});
+        canvas.draw_power({.permille=static_cast<std::int16_t>(power)});
+        canvas.draw_battery({.percent=51});
+        canvas.draw_edge_gradient({.edge=DisplayEdge::Left});
+        canvas.draw_edge_gradient({.edge=DisplayEdge::Right});
+        canvas.end_frame();
+        fixture.display->refresh();
+        return fixture.pixels();
+    };
+    const auto positive = render(500, "D");
+    unsigned red_sign = 0;
+    for (int y = 69; y < 141; ++y)
+        for (int x = 510; x < 582; ++x)
+            red_sign += positive[y * 600 + x] == lv_color_to_u16(lv_color_hex(0xE02020));
+    CHECK(red_sign > 500);
+    unsigned lane_dashes = 0;
+    bool previous_blue_row = false;
+    for (int y = 140; y < 384; ++y) {
+        bool blue_row = false;
+        for (int x = 225; x < 278; ++x) {
+            const auto pixel = positive[y * 600 + x];
+            const int red = ((pixel >> 11) & 31) * 255 / 31;
+            const int green = ((pixel >> 5) & 63) * 255 / 63;
+            const int blue = (pixel & 31) * 255 / 31;
+            blue_row = blue_row || (blue > 15 && blue > red + 10 && blue > green + 5);
+        }
+        if (blue_row && !previous_blue_row) ++lane_dashes;
+        previous_blue_row = blue_row;
+    }
+    CHECK_EQ(lane_dashes, 4U); // Live Rive photo: four longer feathered markings.
+    CHECK_EQ(positive[446 * 600 + 260], lv_color_to_u16(lv_color_hex(0xB8C1C5)));
+    unsigned bar_width = 0;
+    for (int x = 0; x < 600; ++x)
+        if (positive[445 * 600 + x] != 0) ++bar_width;
+    CHECK_EQ(bar_width, 300U);
+    unsigned bar_height = 0;
+    for (int y = 435; y < 450; ++y)
+        if (positive[y * 600 + 200] == lv_color_to_u16(lv_color_hex(0x2B3236))) ++bar_height;
+    CHECK_EQ(bar_height, 9U);
+    const auto regen = render(-500, "D");
+    CHECK_EQ(regen[446 * 600 + 340], lv_color_to_u16(lv_color_hex(0x5CBD68)));
+    CHECK_EQ(regen[446 * 600 + 260], lv_color_to_u16(lv_color_hex(0x2B3236)));
+    clock = 100;
+    fixture.display->process();
+    fixture.display->refresh();
+    CHECK(fixture.pixels() != regen); // Moving lanes retain the current speed.
+    const auto parked = render(0, "P");
+    clock = 300;
+    fixture.display->process();
+    fixture.display->refresh();
+    CHECK(fixture.pixels() == parked);
+    fixture.display->set_projection_mirrored(true);
+    const auto mirrored = fixture.pixels();
+    for (int y = 0; y < 450; ++y)
+        for (int x = 0; x < 600; ++x)
+            CHECK_EQ(mirrored[y * 600 + x], parked[y * 600 + 599 - x]);
+}
+
+TEST_CASE("Waveshare road motion flushes lane regions instead of the whole panel") {
+    using namespace tesla_headup;
+    Fixture fixture{parse({"simulator", "--waveshare"})};
+    auto& canvas = fixture.display->canvas();
+    CHECK(canvas.select_layout(platform::DashboardLayout::RoadScene));
+    static std::uint32_t clock = 0;
+    clock = 0;
+    lv_tick_set_cb([] { return clock; });
+    draw(*fixture.display, "130");
+    struct FlushStats { unsigned bytes{0}; } stats;
+    auto* display = lv_display_get_default();
+    lv_display_set_driver_data(display, &stats);
+    lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t* area, std::uint8_t*) {
+        auto* measured = static_cast<FlushStats*>(lv_display_get_driver_data(d));
+        measured->bytes += (area->x2 - area->x1 + 1) * (area->y2 - area->y1 + 1) * 2;
+        lv_display_flush_ready(d);
+    });
+    for (const unsigned time : {100U, 200U, 300U, 400U, 500U}) {
+        stats.bytes = 0;
+        clock = time;
+        fixture.display->process();
+        fixture.display->refresh();
+        CHECK(stats.bytes > 0);
+        CHECK(stats.bytes < 100'000U); // Full-panel fallback would send 540,000.
+    }
+    stats.bytes = 0;
+    draw(*fixture.display, "131");
+    CHECK(stats.bytes < 250'000U); // A telemetry update must not trigger that fallback either.
 }
 
 TEST_CASE("simulator preview speeds preserve defaults and reject malformed or out of range input") {
@@ -127,150 +303,4 @@ TEST_CASE("simulator preview speeds preserve defaults and reject malformed or ou
     CHECK(!parse({"simulator", "--preview-speed-limit", "0"}).error.empty());
     CHECK(!parse({"simulator", "--preview-speed-limit", "151"}).error.empty());
 }
-
-TEST_CASE("SDL RGB presentation matches the firmware composer and legacy renderer colors") {
-    const auto logical = logical_frame();
-    Fixture fixture{PreviewOptions{.rgb = true, .viewport = true}};
-    draw(*fixture.display);
-    std::vector<std::uint16_t> expected(RgbFrame::pixels);
-    for (const auto origin : {tesla_headup::platform::RgbPlacement{132, 0}, {17, 33},
-                              {0, 0}, {264, 240}, {132, 120}}) {
-        CHECK(fixture.display->set_dashboard_position(origin.x, origin.y));
-        for (const bool mirror : {false, true}) {
-            fixture.display->set_projection_mirrored(mirror);
-            CHECK(RgbFrame::compose(logical, expected, origin, mirror));
-            CHECK(fixture.pixels() == expected);
-        }
-    }
-    const auto previous = fixture.pixels();
-    CHECK(!fixture.display->set_dashboard_position(-1, 0));
-    CHECK(!fixture.display->set_dashboard_position(0, 241));
-    CHECK(fixture.pixels() == previous);
-}
-
-TEST_CASE("RGB viewport movement clamps at every edge without changing the logical dashboard") {
-    const auto logical = logical_frame();
-    Fixture fixture{PreviewOptions{.rgb = true, .viewport = true}};
-    draw(*fixture.display);
-    fixture.display->move_dashboard(-1, 10);
-    CHECK_EQ(fixture.display->dashboard_position().x, 131);
-    CHECK_EQ(fixture.display->dashboard_position().y, 10);
-    fixture.display->move_dashboard(INT_MIN, INT_MIN);
-    CHECK_EQ(fixture.display->dashboard_position().x, 0);
-    CHECK_EQ(fixture.display->dashboard_position().y, 0);
-    fixture.display->move_dashboard(INT_MAX, INT_MAX);
-    CHECK_EQ(fixture.display->dashboard_position().x, 264);
-    CHECK_EQ(fixture.display->dashboard_position().y, 240);
-    std::vector<std::uint16_t> expected(RgbFrame::pixels);
-    CHECK(RgbFrame::compose(logical, expected, {264, 240}, false));
-    CHECK(fixture.pixels() == expected);
-}
-
-TEST_CASE("native RGB partial redraw clears old glyphs after relocation and mirroring") {
-    const auto logical = logical_frame("1");
-    Fixture fixture{PreviewOptions{.rgb = true, .viewport = true}};
-    draw(*fixture.display);
-    CHECK(fixture.display->set_dashboard_position(0, 240));
-    fixture.display->set_projection_mirrored(true);
-    draw(*fixture.display, "1");
-    std::vector<std::uint16_t> expected(RgbFrame::pixels);
-    CHECK(RgbFrame::compose(logical, expected, {0, 240}, true));
-    CHECK(fixture.pixels() == expected);
-}
-
-TEST_CASE("legacy SDL mirror and placement behavior remain unchanged") {
-    Fixture fixture;
-    draw(*fixture.display);
-    const auto direct = fixture.pixels();
-    CHECK(!fixture.display->set_dashboard_position(132, 120));
-    fixture.display->move_dashboard(INT_MAX, INT_MAX);
-    CHECK(fixture.pixels() == direct);
-    fixture.display->set_projection_mirrored(true);
-    const auto mirrored = fixture.pixels();
-    for (int y = 0; y < 240; ++y) {
-        for (int x = 0; x < 536; ++x) {
-            CHECK_EQ(direct[y * 536 + x], mirrored[y * 536 + 535 - x]);
-        }
-    }
-}
-
-TEST_CASE("SDL screenshot exports native RGB dimensions and pixels") {
-    Fixture fixture{PreviewOptions{.rgb = true, .viewport = true}};
-    draw(*fixture.display);
-    const auto path = std::filesystem::current_path() / "sdl-rgb-export-test.bmp";
-    CHECK(!std::filesystem::exists(path));
-    CHECK(fixture.display->save_screenshot(path.string().c_str()));
-    SDL_Surface* loaded = SDL_LoadBMP(path.string().c_str());
-    std::filesystem::remove(path);
-    CHECK(loaded);
-    CHECK_EQ(loaded->w, 800);
-    CHECK_EQ(loaded->h, 480);
-    SDL_Surface* native = SDL_ConvertSurfaceFormat(loaded, SDL_PIXELFORMAT_RGB565, 0);
-    SDL_FreeSurface(loaded);
-    CHECK(native);
-    const auto expected = fixture.pixels();
-    bool equal = true;
-    for (int y = 0; y < 480; ++y) {
-        const auto* row = reinterpret_cast<const std::uint16_t*>(
-            static_cast<const std::uint8_t*>(native->pixels) + y * native->pitch);
-        equal = equal && std::equal(row, row + 800, expected.begin() + y * 800);
-    }
-    SDL_FreeSurface(native);
-    CHECK(equal);
-}
-
-TEST_CASE("SDL diagnostics use the firmware generator for every pattern without a dashboard") {
-    const auto options = parse({"simulator", "--rgb-diagnostics", "--diagnostic-pattern", "viewport"});
-    CHECK(options.error.empty()); CHECK(options.rgb); CHECK(options.diagnostics);
-    CHECK(options.explicit_pattern);
-    CHECK(!parse({"simulator", "--diagnostic-pattern", "red"}).error.empty());
-    CHECK(!parse({"simulator", "--rgb-diagnostics", "--diagnostic-pattern"}).error.empty());
-    CHECK(!parse({"simulator", "--rgb-diagnostics", "--diagnostic-pattern", "unknown"}).error.empty());
-    Fixture fixture{options};
-    CHECK(!fixture.display->canvas().ready());
-    CHECK(fixture.display->set_dashboard_position(17, 33));
-    std::vector<std::uint16_t> expected(RgbFrame::pixels);
-    using tesla_headup::platform::RgbDiagnostics;
-    using tesla_headup::platform::RgbDiagnosticPattern;
-    for (unsigned i = 0; i < RgbDiagnostics::names.size(); ++i) {
-        const auto pattern = static_cast<RgbDiagnosticPattern>(i);
-        CHECK(fixture.display->set_diagnostic_pattern(pattern));
-        for (const bool mirror : {false, true}) {
-            fixture.display->set_projection_mirrored(mirror);
-            CHECK(RgbDiagnostics::render(expected, pattern, {17, 33}, mirror));
-            CHECK(fixture.pixels() == expected);
-        }
-    }
-    const auto old = fixture.pixels();
-    CHECK(!fixture.display->set_diagnostic_pattern(RgbDiagnosticPattern::Count));
-    CHECK(fixture.pixels() == old);
-}
-
-TEST_CASE("SDL rejects diagnostic options without RGB output even for direct API callers") {
-    Fixture fixture{PreviewOptions{.diagnostics = true}, false};
-    CHECK(!fixture.display->ready());
-    CHECK(!fixture.display->canvas().ready());
-}
-
-#if defined(TESLA_HEADUP_DASHBOARD_LAYOUT_ROAD_SCENE)
-TEST_CASE("RGB road scene defaults to native full-panel rendering and rejects nonzero placement") {
-    const auto options = parse({"simulator", "--rgb"});
-    CHECK(options.error.empty()); CHECK(options.full_road_scene());
-    CHECK_EQ(options.origin.x, 0); CHECK_EQ(options.origin.y, 0);
-    CHECK_EQ(options.surface().pixels(), RgbFrame::pixels);
-    CHECK(!parse({"simulator", "--rgb", "--origin-x", "1"}).error.empty());
-    Fixture fixture{options};
-    draw(*fixture.display);
-    const auto direct = fixture.pixels();
-    fixture.display->set_projection_mirrored(true);
-    const auto mirrored = fixture.pixels();
-    for (int y = 0; y < 480; ++y)
-        for (int x = 0; x < 800; ++x)
-            CHECK_EQ(direct[y * 800 + x], mirrored[y * 800 + 799 - x]);
-    CHECK(!fixture.display->set_dashboard_position(1, 0));
-    fixture.display->move_dashboard(INT_MAX, INT_MIN);
-    CHECK_EQ(fixture.display->dashboard_position().x, 0);
-    CHECK_EQ(fixture.display->dashboard_position().y, 0);
-}
-#endif
-}  // namespace
+} // namespace

@@ -1,6 +1,6 @@
 #include "test.hpp"
-#include "tesla_headup/adapters/lvgl_rm67162/prepared_image_storage.hpp"
-#include "tesla_headup/adapters/lvgl_rm67162/indicator_images.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/prepared_image_storage.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 #include <array>
 
 namespace {
@@ -42,36 +42,19 @@ TEST_CASE("prepared image decoder keeps arbitrary malformed blocks within output
     }
 }
 
-TEST_CASE("compact Park assets share bounded storage independently of native assets") {
-    CHECK(retain_road_scene_compact_images());
+TEST_CASE("native assets initialize once share storage and release only the final owner") {
+    CHECK(retain_road_scene_images());
     const auto* data = road_scene_park_image.data;
     CHECK(data != nullptr);
-    CHECK_EQ(road_scene_park_image.data_size, 256U * 160U * 3U);
-    CHECK(retain_road_scene_compact_images());
-    CHECK(retain_road_scene_wide_images());
-    release_road_scene_compact_images();
+    CHECK(retain_road_scene_images());
     CHECK_EQ(road_scene_park_image.data, data);
-    release_road_scene_wide_images();
+    release_road_scene_images();
     CHECK_EQ(road_scene_park_image.data, data);
-    release_road_scene_compact_images();
+    release_road_scene_images();
     CHECK_EQ(road_scene_park_image.data, nullptr);
-    CHECK(retain_road_scene_compact_images());
-    release_road_scene_compact_images();
-}
-
-TEST_CASE("native assets initialize once share storage and release only the final owner") {
-    CHECK(retain_road_scene_wide_images());
-    const auto* data = road_scene_park_wide_image.data;
-    CHECK(data != nullptr);
-    CHECK(retain_road_scene_wide_images());
-    CHECK_EQ(road_scene_park_wide_image.data, data);
-    release_road_scene_wide_images();
-    CHECK_EQ(road_scene_park_wide_image.data, data);
-    release_road_scene_wide_images();
-    CHECK_EQ(road_scene_park_wide_image.data, nullptr);
-    CHECK_EQ(autopilot_road_scene_wide_image.data, nullptr);
-    CHECK(retain_road_scene_wide_images());
-    release_road_scene_wide_images();
+    CHECK_EQ(autopilot_road_scene_image.data, nullptr);
+    CHECK(retain_road_scene_images());
+    release_road_scene_images();
     lv_image_dsc_t invalid{};
     const std::array<std::uint8_t, 3> bad{0, 0, 0};
     std::array images{PreparedImageStorage{&invalid, bad, 12}};
@@ -80,4 +63,4 @@ TEST_CASE("native assets initialize once share storage and release only the fina
     CHECK_EQ(users, 0U);
     CHECK_EQ(invalid.data, nullptr);
 }
-}  // namespace
+} // namespace

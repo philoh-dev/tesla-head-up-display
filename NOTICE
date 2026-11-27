@@ -1,16 +1,19 @@
 Tesla Head-Up Display
 Copyright (c) 2026 philoh-dev
-https://github.com/philoh-dev/tesla-lilygo-head-up-display
+https://github.com/philoh-dev/tesla-head-up-display
 
 The MIT license in LICENSE covers original project code, documentation, and
 project-created artwork. Retain that copyright and license notice when
 redistributing copies or substantial portions of this work.
 
-Turn-signal arrows, blind-spot icons and Autopilot badges are project-created
-artwork. The Autopilot variants are generated from project geometry.
+Turn-signal arrows and True HUD blind-spot icons are project-created artwork.
+The Road Scene Autopilot badge is part of the imported Juniper artwork below.
 
 Third-party materials retain their own copyrights and license conditions;
 the project's MIT license does not relicense them:
+
+- DashPilot demo driving formulas: Copyright (c) 2026 Softwired Technologies Ltd.,
+  MIT; see licenses/DashPilot-MIT.txt. Adapted from DemoDataSource.swift/.kt.
 
 - Inter font sources and generated derivatives: SIL Open Font License 1.1;
   see assets/fonts/Inter-OFL.txt.
@@ -22,5 +25,15 @@ the project's MIT license does not relicense them:
   those supplied with ESP-IDF, LVGL, SDL, and the other dependency packages.
 
 Generated image descriptors do not change the underlying artwork's terms.
+The Juniper Road Scene reuses approved illustrative PNG artwork from the
+tesla-hud-rive-dashboard project; source hashes and preparation details are in
+assets/vehicles/juniper-stealth-grey/README.md.
 Tesla names and marks remain the property of their respective owners. This
 project is independent and is not affiliated with or endorsed by Tesla, Inc.
+
+The RM690B0 register initialization in components/adapters/lvgl_rm690b0 is
+adapted from Waveshare ESP32-S3-Touch-AMOLED-2.41-V2 reference settings,
+revision e76efcd688b2f57ce9497af994698b4cde311761.
+Copyright 2026 Waveshare, Apache License 2.0.
+See components/adapters/lvgl_rm690b0/licenses/Apache-2.0.txt.
+The project adapter replaces the reference transport and LVGL integration.
