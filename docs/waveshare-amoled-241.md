@@ -18,11 +18,15 @@ The Waveshare layout renders directly at 600×450 using presized fonts. The road
 animation batches invalidations into two lane strips, avoiding both whole-scene
 resampling and LVGL's full-panel fallback when its invalidation queue fills.
 The USB log reports rendering FPS, frame time and transfer traffic every five
-seconds. On the connected V2 board, Drive-mode measurements improved from
-3–3.5 FPS to 24–25 FPS while cruising, about 21 FPS while turning, and 19–20 FPS
-while braking. Average cruising frame time fell from roughly 270 ms to 19 ms,
-and transfer traffic from 232 KB to 45 KB per frame. These are software refresh
-measurements from the DashPilot demo, not optical panel scan measurements.
+seconds. A repeatable on-board demo comparison measured 29–30 FPS while cruising
+(previously 24–25), 28 FPS through the turn (previously 20–21), and 28–30 FPS
+during braking. The optimized run kept Road Scene selected throughout. Rendering
+handler time averaged 28–30 ms, including about 4 ms of transfer, with roughly
+46–54 KB sent per moving frame. Both layouts now skip unchanged widgets; identical
+complete telemetry causes no transfer in host checks. The road fade is cached,
+and animation/display refresh have a 20 ms budget. This is a scheduling budget,
+not a claim of 50 measured FPS. These are software rendering/transfer measurements
+from the DashPilot demo, not optical panel scan measurements.
 When stopped, the road animation pauses and refreshes only follow value changes.
 The display starts with black controller
 RAM and uses command-based AMOLED brightness. Projection mirroring reverses
@@ -61,10 +65,14 @@ From the repository root on Windows, build the V2 firmware.
 
 To flash a connected board, supply its serial port and omit `-BuildOnly`.
 Use `-Mode display_self_test` to exercise the display with synthetic telemetry.
+It starts synthetic telemetry immediately, without a black-level startup sequence.
+HUD background borders test as exact RGB565 zero in both direct and mirrored
+simulator output. Software pixel checks do not measure physical light emission.
 The regular `normal` mode connects to DashKit.
 `-Mode demo` runs the DashPilot 90-second driving loop at 10 Hz without BLE,
-including alternating turns, blind spots, braking/regeneration, a stop and
-acceleration. It starts in Drive and does not exercise Park or Reverse.
+including alternating turns, blind spots, braking/regeneration and acceleration.
+Each loop parks at 68–72 seconds, reverses at up to 6 km/h at 72–78 seconds,
+then accelerates forward in Drive. Autopilot is inactive in Park and Reverse.
 Steering, traffic lights and other DashPilot fields without a HUD output are
 not rendered. Both HUDs remain available by swiping.
 `-Layout` selects the initial HUD; either layout remains available by swiping.

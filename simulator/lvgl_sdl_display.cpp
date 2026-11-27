@@ -12,6 +12,7 @@ LvglSdlDisplay::LvglSdlDisplay(SDL_Renderer& renderer, PreviewOptions options)
     if (!texture_) return;
     display_ = lv_display_create(width, height);
     if (!display_) return;
+    lv_timer_set_period(lv_display_get_refr_timer(display_), 20);
     lv_display_set_color_format(display_, LV_COLOR_FORMAT_RGB565);
     lv_display_set_user_data(display_, this);
     lv_display_set_flush_cb(display_, flush);

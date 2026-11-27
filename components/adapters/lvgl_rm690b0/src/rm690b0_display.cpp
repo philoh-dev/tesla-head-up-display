@@ -147,6 +147,7 @@ esp_err_t Rm690b0Display::initialize() noexcept {
     lv_tick_set_cb(milliseconds);
     display_ = lv_display_create(logical_width, logical_height);
     if (display_ == nullptr) return ESP_ERR_NO_MEM;
+    lv_timer_set_period(lv_display_get_refr_timer(display_), 20);
     lv_display_set_color_format(display_, LV_COLOR_FORMAT_RGB565);
     lv_display_set_user_data(display_, this);
     lv_display_set_flush_cb(display_, flush);

@@ -59,11 +59,11 @@ InkBounds ink_bounds(lv_obj_t* label) {
     return ink_bounds(lv_obj_get_style_text_font(label, LV_PART_MAIN),
                       lv_label_get_text(label));
 }
-void footer(lv_obj_t* label, lv_obj_t* root, bool right) {
+void footer(lv_obj_t* label, lv_obj_t* root, bool right, int left_offset = 0) {
     lv_obj_update_layout(label);
     const auto ink = ink_bounds(label);
     const int center_y = lv_obj_get_height(root) - inset - battery_icon_height / 2;
-    lv_obj_set_pos(label, right ? lv_obj_get_width(root) - inset - lv_obj_get_width(label) : inset,
+    lv_obj_set_pos(label, right ? lv_obj_get_width(root) - inset - lv_obj_get_width(label) : inset + left_offset,
                    center_y - (ink.top + ink.bottom) / 2);
 }
 lv_obj_t* box(lv_obj_t* parent, int x, int y, int width, int height,
@@ -110,25 +110,34 @@ bool LvglTrueHudCanvas::initialize(lv_display_t& display) noexcept {
     lv_obj_set_style_border_width(speed_limit_sign_, 5, 0);
     for (auto*& label : text_slots_) {
         label = lv_label_create(root_);
+        hide(label);
         lv_obj_set_style_text_color(label, lv_color_hex(foreground), 0);
     }
+    hide(speed_limit_sign_);
     battery_label_ = lv_label_create(root_);
+    hide(battery_label_);
     lv_obj_set_style_text_font(battery_label_, &tesla_headup_inter_medium_18, 0);
     lv_obj_set_style_text_color(battery_label_, lv_color_hex(foreground), 0);
     // Retain the road_scene outline and colors with a taller 18 px body.
     battery_group_ = box(root_, 0, 0, 47, battery_icon_height, 0, 0);
     lv_obj_set_style_bg_opa(battery_group_, LV_OPA_TRANSP, 0);
+    hide(battery_group_);
     auto* body = box(battery_group_, 0, 0, 44, battery_icon_height, 0x7C8589, 2);
     box(body, 2, 2, 40, battery_icon_height - 4, 0x252A2D, 1);
     box(battery_group_, 44, 5, 3, 8, 0x7C8589, 1);
     battery_fill_ = box(body, 2, 2, 40, battery_icon_height - 4, 0x5CBD68, 1);
     power_track_ = box(root_, 0, 0, 1, power_bar_height, 0x2B3236, 3);
     power_fill_ = box(power_track_, 0, 0, 1, power_bar_height, secondary, 0);
+    hide(power_fill_);
     // All images are small project-created indicators, prepared at native size.
-    for (std::size_t i = 0; i < 2; ++i) image_slots_[i] = lv_image_create(root_);
+    for (std::size_t i = 0; i < 2; ++i) {
+        image_slots_[i] = lv_image_create(root_);
+        hide(image_slots_[i]);
+    }
     for (std::size_t side = 0; side < 2; ++side) {
         auto*& icon = blind_spot_vehicle_slots_[side];
         icon = lv_image_create(root_);
+        hide(icon);
         lv_image_set_src(icon, side == 0 ? &assets::hud_blind_spot_left_image :
                                           &assets::hud_blind_spot_right_image);
         lv_obj_align(icon, side == 0 ? LV_ALIGN_LEFT_MID : LV_ALIGN_RIGHT_MID,
@@ -141,23 +150,22 @@ bool LvglTrueHudCanvas::initialize(lv_display_t& display) noexcept {
 }
 bool LvglTrueHudCanvas::ready() const noexcept { return root_ != nullptr; }
 void LvglTrueHudCanvas::begin_frame() {
-    for (auto* label : text_slots_) hide(label);
-    for (auto* image : image_slots_) hide(image);
-    for (auto* icon : blind_spot_vehicle_slots_) hide(icon);
+    text_drawn_.fill(false);
+    vehicle_drawn_.fill(false);
     turn_signal_active_.fill(false);
-    lv_obj_set_style_border_color(speed_limit_sign_, lv_color_hex(0xE02020), 0);
-    hide(speed_limit_sign_);
-    hide(battery_label_);
-    hide(battery_group_);
-    hide(power_fill_);
+    battery_drawn_ = autopilot_active_ = false;
     power_permille_ = 0;
 }
+
 void LvglTrueHudCanvas::draw_text(const application::TextElement& element) {
     if (!ready()) return;
-    auto* label = text_slots_[slot(element.role)];
+    const auto index = slot(element.role);
+    text_drawn_[index] = true;
+    auto* label = text_slots_[index];
     std::array<char, 32> text{};
     std::copy_n(element.text.begin(), std::min(element.text.size(), text.size() - 1), text.begin());
-    lv_label_set_text(label, text.data());
+    if (std::string_view{lv_label_get_text(label)} != text.data())
+        lv_label_set_text(label, text.data());
     const lv_font_t* font = &tesla_headup_inter_medium_18;
     auto color = foreground;
     switch (element.role) {
@@ -175,37 +183,46 @@ void LvglTrueHudCanvas::draw_text(const application::TextElement& element) {
     case application::TextRole::StatusWarning: color = 0xFFB000; break;
     case application::TextRole::StatusCritical: color = 0xFF453A; break;
     }
-    lv_obj_set_style_text_font(label, font, 0);
-    lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
+    if (lv_obj_get_style_text_font(label, 0) != font)
+        lv_obj_set_style_text_font(label, font, 0);
+    if (!lv_color_eq(lv_obj_get_style_text_color(label, 0), lv_color_hex(color)))
+        lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
     show(label);
 }
 void LvglTrueHudCanvas::draw_symbol(const application::SymbolElement& element) {
     if (!ready() || !element.visible) return;
     if (element.symbol == application::Symbol::Autopilot &&
         element.role == application::SymbolRole::Autopilot) {
-        if (element.illuminated)
-            lv_obj_set_style_border_color(speed_limit_sign_, lv_color_hex(0x0071FF), 0);
+        autopilot_active_ = element.illuminated;
         return;
     }
     const bool left = element.symbol == application::Symbol::LeftArrow;
     if (!left && element.symbol != application::Symbol::RightArrow) return;
     turn_signal_active_[left ? 0 : 1] = true;
     auto* image = image_slots_[left ? 0 : 1];
-    lv_image_set_src(image, left ? &assets::turn_left_image : &assets::turn_right_image);
-    lv_obj_set_style_image_opa(image, element.illuminated ? LV_OPA_COVER : LV_OPA_50, 0);
-    lv_obj_align(image, left ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT,
+    const auto* source = left ? &assets::turn_left_image : &assets::turn_right_image;
+    if (lv_image_get_src(image) != source) lv_image_set_src(image, source);
+    const auto opacity = static_cast<lv_opa_t>(element.illuminated ? LV_OPA_COVER : LV_OPA_50);
+    if (lv_obj_get_style_image_opa(image, 0) != opacity)
+        lv_obj_set_style_image_opa(image, opacity, 0);
+    const auto alignment = left ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT;
+    if (lv_obj_get_style_align(image, 0) != alignment) lv_obj_set_align(image, alignment);
+    lv_obj_set_pos(image,
                  left ? inset : -inset, inset);
     show(image);
 }
 void LvglTrueHudCanvas::draw_battery(const application::BatteryChargeElement& element) {
     if (!ready() || element.percent > 100) return;
+    battery_drawn_ = true;
     std::array<char, 8> text{};
     std::snprintf(text.data(), text.size(), "%u%%", static_cast<unsigned>(element.percent));
-    lv_label_set_text(battery_label_, text.data());
+    if (std::string_view{lv_label_get_text(battery_label_)} != text.data())
+        lv_label_set_text(battery_label_, text.data());
     const int width = (40 * element.percent + 50) / 100;
     lv_obj_set_width(battery_fill_, width);
-    lv_obj_set_style_bg_color(battery_fill_,
-        lv_color_hex(element.percent <= 20 ? 0xFFB000 : 0x5CBD68), 0);
+    const auto color = lv_color_hex(element.percent <= 20 ? 0xFFB000 : 0x5CBD68);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(battery_fill_, 0), color))
+        lv_obj_set_style_bg_color(battery_fill_, color, 0);
     if (width == 0) hide(battery_fill_);
     else show(battery_fill_);
     show(battery_group_);
@@ -218,17 +235,32 @@ void LvglTrueHudCanvas::draw_power(const application::PowerBarElement& element) 
 }
 void LvglTrueHudCanvas::draw_edge_gradient(const application::EdgeGradientElement& element) {
     if (!ready()) return;
-    show(blind_spot_vehicle_slots_[element.edge == application::DisplayEdge::Left ? 0 : 1]);
+    const auto side = element.edge == application::DisplayEdge::Left ? 0 : 1;
+    vehicle_drawn_[side] = true;
+    show(blind_spot_vehicle_slots_[side]);
 }
 void LvglTrueHudCanvas::end_frame() {
     if (!ready()) return;
+    for (std::size_t index = 0; index < text_slots_.size(); ++index)
+        if (!text_drawn_[index]) hide(text_slots_[index]);
+    if (!text_drawn_[slot(application::TextRole::SpeedLimit)]) hide(speed_limit_sign_);
+    if (!battery_drawn_) { hide(battery_label_); hide(battery_group_); }
+    const auto border = lv_color_hex(autopilot_active_ ? 0x0071FF : 0xE02020);
+    if (!lv_color_eq(lv_obj_get_style_border_color(speed_limit_sign_, 0), border))
+        lv_obj_set_style_border_color(speed_limit_sign_, border, 0);
+    for (std::size_t side = 0; side < 2; ++side) {
+        if (!turn_signal_active_[side]) hide(image_slots_[side]);
+        if (!vehicle_drawn_[side]) hide(blind_spot_vehicle_slots_[side]);
+    }
     // Resolve after all features so draw order and the blink's dark phase do
     // not affect the occupied-side warning color.
     for (std::size_t side = 0; side < 2; ++side) {
         auto* icon = blind_spot_vehicle_slots_[side];
-        lv_obj_set_style_image_recolor(icon, lv_color_hex(0xFF453A), 0);
-        lv_obj_set_style_image_recolor_opa(icon,
-            turn_signal_active_[side] ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        if (!lv_color_eq(lv_obj_get_style_image_recolor(icon, 0), lv_color_hex(0xFF453A)))
+            lv_obj_set_style_image_recolor(icon, lv_color_hex(0xFF453A), 0);
+        const auto opacity = static_cast<lv_opa_t>(turn_signal_active_[side] ? LV_OPA_COVER : LV_OPA_TRANSP);
+        if (lv_obj_get_style_image_recolor_opa(icon, 0) != opacity)
+            lv_obj_set_style_image_recolor_opa(icon, opacity, 0);
     }
     lv_obj_update_layout(root_);
     auto* speed = text_slots_[0];
@@ -257,16 +289,17 @@ void LvglTrueHudCanvas::end_frame() {
         : lv_obj_get_width(root_) - inset - limit_diameter;
     // Match the current digits' painted top, rather than the font's line box.
     const int sign_y = has_speed ? speed_y + ink_bounds(speed).top : speed_top;
-    lv_obj_set_align(speed_limit_sign_, LV_ALIGN_TOP_LEFT);
+    if (lv_obj_get_style_align(speed_limit_sign_, 0) != LV_ALIGN_TOP_LEFT)
+        lv_obj_set_align(speed_limit_sign_, LV_ALIGN_TOP_LEFT);
     lv_obj_set_pos(speed_limit_sign_, sign_x, sign_y);
     const auto limit_ink = ink_bounds(text_slots_[4]);
     // Center painted glyphs, excluding asymmetric side bearings and font padding.
-    lv_obj_set_align(text_slots_[4], LV_ALIGN_TOP_LEFT);
+    if (lv_obj_get_style_align(text_slots_[4], 0) != LV_ALIGN_TOP_LEFT)
+        lv_obj_set_align(text_slots_[4], LV_ALIGN_TOP_LEFT);
     lv_obj_set_pos(text_slots_[4],
         sign_x + (limit_diameter - limit_ink.left - limit_ink.right) / 2,
         sign_y + (limit_diameter - limit_ink.top - limit_ink.bottom) / 2);
-    footer(battery_label_, root_, false);
-    lv_obj_set_x(battery_label_, inset + 58);
+    footer(battery_label_, root_, false, 58);
     lv_obj_set_pos(battery_group_, inset,
         lv_obj_get_height(root_) - inset - battery_icon_height);
     footer(text_slots_[2], root_, true);
@@ -294,11 +327,11 @@ void LvglTrueHudCanvas::end_frame() {
     else {
         lv_obj_set_pos(power_fill_, power_permille_ > 0 ? half - fill : half, 0);
         lv_obj_set_width(power_fill_, fill);
-        lv_obj_set_style_bg_color(power_fill_,
-            lv_color_hex(power_permille_ > 0 ? secondary : 0x5CBD68), 0);
+        const auto color = lv_color_hex(power_permille_ > 0 ? secondary : 0x5CBD68);
+        if (!lv_color_eq(lv_obj_get_style_bg_color(power_fill_, 0), color))
+            lv_obj_set_style_bg_color(power_fill_, color, 0);
         show(power_fill_);
     }
     lv_obj_update_layout(root_);
-    lv_obj_invalidate(root_);
 }
 } // namespace tesla_headup::platform

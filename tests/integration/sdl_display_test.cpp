@@ -257,6 +257,42 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
             CHECK_EQ(mirrored[y * 600 + x], parked[y * 600 + 599 - x]);
 }
 
+TEST_CASE("Road Scene reversing moves lane markings back by the travelled distance") {
+    using namespace tesla_headup;
+    Fixture fixture;
+    static std::uint32_t clock = 0;
+    clock = 0;
+    lv_tick_set_cb([] { return clock; });
+    auto& canvas = fixture.display->canvas();
+    CHECK(canvas.select_layout(platform::DashboardLayout::RoadScene));
+    const auto render = [&](std::string_view gear) {
+        canvas.begin_frame();
+        canvas.draw_text({.text="75", .role=application::TextRole::PrimaryValue});
+        canvas.draw_text({.text="km/h", .role=application::TextRole::Unit});
+        canvas.draw_text({.text=gear, .role=application::TextRole::Gear});
+        canvas.end_frame();
+        fixture.display->refresh();
+    };
+    render("D");
+    const auto start = fixture.pixels();
+    clock = 100;
+    fixture.display->process();
+    fixture.display->refresh();
+    CHECK(fixture.pixels() != start);
+    render("R");
+    clock = 200;
+    fixture.display->process();
+    fixture.display->refresh();
+    const auto reversed = fixture.pixels();
+    // Road pixels return to their initial phase; the footer now says R.
+    // Exclude the scaled car: clipped alpha blending can round its edge pixels
+    // differently between a full initial frame and a narrow lane repaint.
+    for (int y = 0; y < 351; ++y)
+        for (int x = 0; x < 600; ++x)
+            if (!(x >= 267 && x <= 333 && y >= 187 && y <= 268))
+                CHECK_EQ(start[y * 600 + x], reversed[y * 600 + x]);
+}
+
 TEST_CASE("Waveshare road motion flushes lane regions instead of the whole panel") {
     using namespace tesla_headup;
     Fixture fixture{parse({"simulator", "--waveshare"})};
@@ -285,6 +321,80 @@ TEST_CASE("Waveshare road motion flushes lane regions instead of the whole panel
     stats.bytes = 0;
     draw(*fixture.display, "131");
     CHECK(stats.bytes < 250'000U); // A telemetry update must not trigger that fallback either.
+    stats.bytes = 0;
+    draw(*fixture.display, "131");
+    CHECK_EQ(stats.bytes, 0U); // Identical telemetry must leave retained widgets alone.
+    stats.bytes = 0;
+    canvas.begin_frame();
+    canvas.end_frame();
+    fixture.display->refresh();
+    CHECK(stats.bytes > 0); // Missing outputs must still clear the previous visible state.
+}
+
+TEST_CASE("Both HUDs retain unchanged complete telemetry and clear missing outputs") {
+    using namespace tesla_headup;
+    for (const bool road : {false, true}) {
+        PreviewOptions options;
+        options.preview_road_scene = road;
+        Fixture fixture{options};
+        auto& canvas = fixture.display->canvas();
+        const auto render = [&](bool complete) {
+            using namespace application;
+            canvas.begin_frame();
+            if (complete) {
+                canvas.draw_text({.text="75", .role=TextRole::PrimaryValue});
+                canvas.draw_text({.text="km/h", .role=TextRole::Unit});
+                canvas.draw_text({.text="50", .role=TextRole::SpeedLimit});
+                canvas.draw_text({.text="D", .role=TextRole::Gear});
+                canvas.draw_power({.permille=500});
+                canvas.draw_battery({.percent=51});
+                canvas.draw_symbol({.symbol=Symbol::LeftArrow, .role=SymbolRole::TurnSignal,
+                                    .visible=true, .illuminated=false});
+                canvas.draw_symbol({.symbol=Symbol::Autopilot, .role=SymbolRole::Autopilot,
+                                    .visible=true, .illuminated=true});
+                canvas.draw_edge_gradient({.edge=DisplayEdge::Left});
+                canvas.draw_edge_gradient({.edge=DisplayEdge::Right});
+            }
+            canvas.end_frame();
+            fixture.display->refresh();
+        };
+        render(true);
+        unsigned bytes = 0;
+        auto* display = lv_display_get_default();
+        lv_display_set_driver_data(display, &bytes);
+        lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t* a, std::uint8_t*) {
+            *static_cast<unsigned*>(lv_display_get_driver_data(d)) +=
+                (a->x2 - a->x1 + 1) * (a->y2 - a->y1 + 1) * 2;
+            lv_display_flush_ready(d);
+        });
+        for (unsigned cycle = 0; cycle < 2; ++cycle) {
+            bytes = 0;
+            render(true);
+            CHECK_EQ(bytes, 0U);
+            render(false);
+            CHECK(bytes > 0);
+            bytes = 0;
+            render(true);
+            CHECK(bytes > 0);
+        }
+    }
+}
+
+TEST_CASE("Both HUD backgrounds use exact RGB565 zero in direct and mirrored output") {
+    for (const bool road : {false, true}) {
+        PreviewOptions options;
+        options.preview_road_scene = road;
+        Fixture fixture{options};
+        draw(*fixture.display, "75");
+        for (const bool mirrored : {false, true}) {
+            fixture.display->set_projection_mirrored(mirrored);
+            const auto pixels = fixture.pixels();
+            for (int y = 0; y < 450; ++y)
+                for (int x = 0; x < 600; ++x)
+                    if (x < 10 || x >= 590 || y < 10 || y >= 440)
+                        CHECK_EQ(pixels[y * 600 + x], 0U);
+        }
+    }
 }
 
 TEST_CASE("simulator preview speeds preserve defaults and reject malformed or out of range input") {

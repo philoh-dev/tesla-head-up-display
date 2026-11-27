@@ -13,7 +13,11 @@ python -m unittest discover -s scripts/tests -v
 For both native 600×450 HUD layouts and SDL output, configure a separate build
 with `-DTESLA_HEADUP_BUILD_SIMULATOR=ON`. CTest includes both layout smoke tests,
 canvas geometry, RGB565 output/mirroring, swipes, repeated layout changes,
-prepared-image ownership and asset decompression. CI also runs host UBSan and
+prepared-image ownership and asset decompression. Repeated identical telemetry
+must cause no transfers in either HUD; missing outputs must clear retained state.
+Border background pixels must remain exact RGB565 zero with either output mirror.
+The demo is checked over three loops for continuous speed, Park/Reverse/Drive
+transitions, assist state, freshness and limits. CI also runs host UBSan and
 builds both initial layouts in normal, demo and display-self-test firmware modes.
 
 The Python tooling suite validates the sole board profile, isolated flash plans,

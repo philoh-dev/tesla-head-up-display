@@ -25,5 +25,9 @@ Road Scene maps the Rive artwork's 800×480 reference coordinates to native
 panel geometry. That reference space is not a selectable display target.
 Native fonts avoid whole-scene resampling. Lane animation batches updates
 into two narrow strips to stay within LVGL's invalidation queue.
+Both layouts retain unchanged widgets and skip identical text, style and image
+writes. Only outputs omitted from the completed feature frame are hidden. This
+preserves stale-data cleanup while avoiding transient hide/show redraws. The
+road-wide fade is sampled once; animation and refresh have a 20 ms budget.
 Compressed road assets are unpacked once while a Road Scene consumer owns them,
 released on teardown, and shared safely during layout transitions.

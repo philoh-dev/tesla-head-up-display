@@ -1,5 +1,6 @@
 // Adapted from DashPilot DemoDataSource.swift / DemoDataSource.kt.
 // Copyright (c) 2026 Softwired Technologies Ltd. MIT; see licenses/DashPilot-MIT.txt.
+// Extended locally with Park and a low-speed reversing manoeuvre.
 #include "tesla_headup/application/hud_runtime/dashpilot_demo_source.hpp"
 
 #include <algorithm>
@@ -26,26 +27,31 @@ bool DashPilotDemoSource::tick(TelemetryTime now) noexcept {
     double speed = cruise(t);
     const bool turning = phase >= 25 && phase < 33;
     const bool braking = phase >= 50 && phase < 68;
+    const bool parked = phase >= 68 && phase < 72;
+    const bool reversing = phase >= 72 && phase < 78;
     if (turning) {
         speed *= 1 - 0.5 * std::sin((phase - 25) / 8 * std::numbers::pi);
     } else if (braking) {
         speed = cruise(t - (phase - 50)) * (1 - (phase - 50) / 18);
-    } else if (phase >= 68 && phase < 75) {
+    } else if (parked) {
         speed = 0;
-    } else if (phase >= 75 && phase < 78) {
-        speed *= (phase - 75) / 3 * 0.3;
+    } else if (reversing) {
+        // Speed remains an unsigned magnitude; Reverse selects lane direction.
+        speed = 6 * std::sin((phase - 72) / 6 * std::numbers::pi);
     } else if (phase >= 78) {
-        speed *= 0.3 + 0.7 * (phase - 78) / 12;
+        speed *= (phase - 78) / 12;
     }
 
     const auto timestamp = static_cast<std::uint32_t>(now.count());
     constexpr std::array<std::uint16_t, 3> limits{50, 90, 130};
     (void)telemetry_.update_vehicle_speed(*domain::VehicleSpeed::from_kilometres_per_hour(
         static_cast<std::uint16_t>(std::lround(speed))), timestamp, now);
-    (void)telemetry_.update_selected_gear(domain::SelectedGear::Drive, timestamp, now);
+    (void)telemetry_.update_selected_gear(parked ? domain::SelectedGear::Park :
+        reversing ? domain::SelectedGear::Reverse : domain::SelectedGear::Drive, timestamp, now);
     (void)telemetry_.update_speed_limit(
         *domain::SpeedLimit::from_display_value(limits[lap % limits.size()]), timestamp, now);
-    (void)telemetry_.update_autopilot_state(domain::AutopilotState::ActiveNominal, timestamp, now);
+    (void)telemetry_.update_autopilot_state(parked || reversing ? domain::AutopilotState::Disabled :
+        domain::AutopilotState::ActiveNominal, timestamp, now);
     const bool blink = std::fmod(t, 1.0) < 0.5;
     (void)telemetry_.update_turn_signal_lamp(
         TurnSignalLampSide::Left, turning && lap % 2 == 0 && blink, timestamp, now);

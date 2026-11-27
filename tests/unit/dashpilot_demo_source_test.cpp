@@ -43,8 +43,17 @@ TEST_CASE("DashPilot driving loop stays continuous fresh and repeats limits acro
             CHECK(telemetry.power_flow(time)->permille() < 0);
         }
         const auto phase = time.count() % 90'000;
-        if (phase >= 68'000 && phase <= 75'000) CHECK_EQ(value, 0);
-        if (time == 78s) CHECK_EQ(value, 27);
+        if (phase >= 68'000 && phase < 72'000) {
+            CHECK_EQ(value, 0);
+            CHECK_EQ(telemetry.selected_gear(time).current_value, domain::SelectedGear::Park);
+            CHECK(!telemetry.autopilot(time).active());
+        } else if (phase >= 72'000 && phase < 78'000) {
+            CHECK(value <= 6);
+            CHECK_EQ(telemetry.selected_gear(time).current_value, domain::SelectedGear::Reverse);
+            CHECK(!telemetry.autopilot(time).active());
+        } else CHECK_EQ(telemetry.selected_gear(time).current_value, domain::SelectedGear::Drive);
+        if (time == 75s) CHECK_EQ(value, 6);
+        if (time == 78s) CHECK_EQ(value, 0);
         if (time == 90s) CHECK_EQ(value, 89);
     }
     CHECK(!telemetry.vehicle_speed(271s).fresh()); // Existing fallback expires demo data too.

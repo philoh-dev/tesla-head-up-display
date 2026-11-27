@@ -70,6 +70,11 @@ public:
     void draw_power(const application::PowerBarElement& element) override;
     void draw_battery(const application::BatteryChargeElement& element) override;
     void end_frame() override;
+private:
+    std::array<bool, text_slot_count> text_drawn_{};
+    std::array<bool, blind_spot_vehicle_count> vehicle_drawn_{};
+    bool battery_drawn_{false};
+    bool autopilot_active_{false};
 };
 
 class LvglRoadSceneCanvas final : public LvglLayoutCanvas {
@@ -86,6 +91,12 @@ public:
     void draw_battery(const application::BatteryChargeElement& element) override;
     void end_frame() override;
 private:
+    std::array<bool, text_slot_count> text_drawn_{};
+    std::array<bool, blind_spot_vehicle_count> vehicle_drawn_{};
+    bool power_drawn_{false};
+    bool battery_drawn_{false};
+    bool autopilot_drawn_{false};
+    bool assisted_lane_{false};
     [[nodiscard]] int px(int value) const noexcept;
     lv_obj_t* scaled_box(lv_obj_t& parent, int x, int y, int width, int height,
                          std::uint32_t color, int radius = 0);

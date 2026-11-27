@@ -301,8 +301,10 @@ static tesla_headup::platform::Rm690b0Display display;
             static tesla_headup::application::TelemetryTime next_demo_log{};
             if (loop_now >= next_demo_log) {
                 const auto demo_speed = telemetry.vehicle_speed(loop_now);
-                ESP_LOGI(tag, "DashPilot demo speed=%u km/h", static_cast<unsigned>(
-                    demo_speed.current_value->kilometres_per_hour()));
+                const auto demo_gear = telemetry.selected_gear(loop_now);
+                ESP_LOGI(tag, "DashPilot demo speed=%u km/h gear=%c", static_cast<unsigned>(
+                    demo_speed.current_value->kilometres_per_hour()),
+                    tesla_headup::domain::selected_gear_label(*demo_gear.current_value));
                 next_demo_log = loop_now + std::chrono::seconds{5};
             }
 #endif

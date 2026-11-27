@@ -54,9 +54,9 @@ constexpr std::int32_t driving_height = 408; // Rive design-space road height, m
 constexpr std::int32_t status_height = 72;
 
 
-// Match the 30 Hz LVGL refresh budget instead of rebuilding geometry at 60 Hz.
+// Match the 50 Hz refresh budget; do not rebuild geometry faster than output.
 // Motion remains distance/time based, including when frames run late.
-constexpr std::uint32_t animation_period_ms = 33;
+constexpr std::uint32_t animation_period_ms = 20;
 // Rive MYJ SG: road_projection_cache.py reference coordinates (800x480).
 // Map this artwork space to native 600x450 widgets; no alternate panel target.
 // Four long visible markings, plus the sample entering at the horizon, as in
@@ -94,7 +94,7 @@ void style_road_line(lv_obj_t* line) {
 struct RoadRay { bool outer; };
 std::array<RoadRay, 2> road_rays{{{false}, {true}}};
 
-int rive_road_alpha(float source_y) {
+int sample_rive_road_alpha(float source_y) {
     // Match Rive's sampled smoothstep gradient stops, rather than applying
     // one opacity to the whole dash. Top fade: 25%; bottom fade: 12%.
     const float fraction = (source_y - 86.4F) / 312.0F;
@@ -105,6 +105,18 @@ int rive_road_alpha(float source_y) {
     const int index = std::min(3, static_cast<int>(sample));
     return static_cast<int>(std::lround(stops[index] +
         (stops[index + 1] - stops[index]) * (sample - index)));
+}
+
+int rive_road_alpha(int panel_y) {
+    // This depth fade is stationary. Sample it once instead of repeating the
+    // float interpolation for every dash, scanline and partial-buffer flush.
+    static const auto values = [] {
+        std::array<std::uint8_t, 307> result{};
+        for (std::size_t y = 0; y < result.size(); ++y)
+            result[y] = static_cast<std::uint8_t>(sample_rive_road_alpha(y / 0.75F));
+        return result;
+    }();
+    return panel_y < 0 || panel_y >= static_cast<int>(values.size()) ? 0 : values[panel_y];
 }
 
 void draw_rive_road_marking(lv_layer_t* layer, const lv_area_t& clip,
@@ -143,16 +155,17 @@ void draw_rive_road_marking(lv_layer_t* layer, const lv_area_t& clip,
     const int first = std::max<int>(clip.y1, static_cast<int>(original.p1.y) - padding);
     const int last = std::min<int>(clip.y2, static_cast<int>(original.p2.y) + padding);
     const auto saved_clip = layer->_clip_area;
+    const float start = (original.p1.y - bounds.y1) / scale;
+    const float end = (original.p2.y - bounds.y1) / scale;
+    const float inverse_length = 1.0F / std::max(1.0F, end - start);
     const auto paint_at = [&](int row) {
         const float source_y = (row - bounds.y1) / scale;
         const int width = dash_width;
-        int alpha = opacity * rive_road_alpha(source_y) / 255;
+        int alpha = opacity * rive_road_alpha(row - bounds.y1) / 255;
         if (!ray.outer) {
             // The supplied live-dashboard image feathers both ends of every
             // dash, in addition to the road-wide distance fade.
-            const float start = (original.p1.y - bounds.y1) / scale;
-            const float end = (original.p2.y - bounds.y1) / scale;
-            const float along = (source_y - start) / std::max(1.0F, end - start);
+            const float along = (source_y - start) * inverse_length;
             const float feather = std::clamp(std::min(along, 1 - along) / 0.2F, 0.0F, 1.0F);
             alpha = static_cast<int>(alpha * feather * feather * (3 - 2 * feather));
         }
@@ -283,6 +296,13 @@ void show(lv_obj_t& object) {
 
 void set_image_source(lv_obj_t* image, const lv_image_dsc_t* source) {
     if (lv_image_get_src(image) != source) lv_image_set_src(image, source);
+}
+
+void align_object(lv_obj_t* object, lv_align_t alignment, int x, int y) {
+    // lv_obj_align rewrites the style even when alignment is unchanged.
+    if (lv_obj_get_style_align(object, LV_PART_MAIN) != alignment)
+        lv_obj_set_align(object, alignment);
+    lv_obj_set_pos(object, x, y);
 }
 
 lv_obj_t* create_box(
@@ -541,7 +561,7 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
             24, 150, 32, background);
         if (battery_group_ == nullptr) return false;
         lv_obj_set_style_bg_opa(battery_group_, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_align(battery_group_, LV_ALIGN_LEFT_MID, px(24), -px(8));
+        align_object(battery_group_, LV_ALIGN_LEFT_MID, px(24), -px(8));
         auto* body = scaled_box(*battery_group_, 0, 6,
             56, 20, 0x7C8589, 2);
         if (body == nullptr ||
@@ -555,7 +575,7 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
         if (battery_fill_ == nullptr || battery_label_ == nullptr) return false;
         lv_obj_set_style_text_font(battery_label_, footer_font(), LV_PART_MAIN);
         lv_obj_set_style_text_color(battery_label_, lv_color_hex(secondary_foreground), LV_PART_MAIN);
-        lv_obj_align(battery_label_, LV_ALIGN_LEFT_MID, px(72), 0);
+        align_object(battery_label_, LV_ALIGN_LEFT_MID, px(72), 0);
         hide(battery_group_);
     }
 
@@ -618,7 +638,7 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
     }
     lv_image_set_scale(road_vehicle_, 192);
     lv_image_set_src(road_vehicle_, &vehicle_image(-1, false));
-    lv_obj_align(road_vehicle_, LV_ALIGN_CENTER, 0, px(51));
+    align_object(road_vehicle_, LV_ALIGN_CENTER, 0, px(51));
     last_animation_tick_ = lv_tick_get();
     road_animation_timer_ = lv_timer_create(
         road_animation_tick,
@@ -635,44 +655,30 @@ bool LvglRoadSceneCanvas::ready() const noexcept {
 }
 
 void LvglRoadSceneCanvas::begin_frame() {
+    // Record this frame's outputs without hiding unchanged retained widgets.
+    // Transient hide/show and identical style writes otherwise repaint them.
+    text_drawn_.fill(false);
+    vehicle_drawn_.fill(false);
+    power_drawn_ = battery_drawn_ = autopilot_drawn_ = assisted_lane_ = false;
     turn_signal_active_.fill(false);
-    lv_obj_set_style_border_color(speed_limit_sign_, lv_color_hex(speed_limit_red), LV_PART_MAIN);
-    hide(battery_group_);
-    hide(power_fill_);
-    hide(status_autopilot_);
     next_image_slot_ = 0;
     speed_drawn_this_frame_ = false;
-    // Preserve the original forward-motion fallback if gear presentation is
-    // disabled. A rendered P/N/R/D observation overrides it below.
     road_direction_ = 1;
-    for (lv_obj_t* line : road_line_slots_) {
-        if (line != nullptr) {
-            lv_obj_set_style_line_color(
-                line, lv_color_hex(lane_foreground), LV_PART_MAIN);
-        }
-    }
-    for (lv_obj_t* object : text_slots_) {
-        hide(object);
-    }
-    for (lv_obj_t* object : image_slots_) {
-        hide(object);
-    }
-    for (lv_obj_t* object : blind_spot_vehicle_slots_) {
-        hide(object);
-    }
-    hide(speed_limit_sign_);
 }
 
 void LvglRoadSceneCanvas::draw_text(
     const application::TextElement& element) {
-    lv_obj_t& label = *text_slots_[text_slot(element.role)];
+    const auto index = text_slot(element.role);
+    text_drawn_[index] = true;
+    lv_obj_t& label = *text_slots_[index];
     const std::array<char, 24> storage = [&element] {
         std::array<char, 24> result{};
         const auto count = std::min(element.text.size(), result.size() - 1);
         std::copy_n(element.text.begin(), count, result.begin());
         return result;
     }();
-    lv_label_set_text(&label, storage.data());
+    if (std::string_view{lv_label_get_text(&label)} != storage.data())
+        lv_label_set_text(&label, storage.data());
     const bool primary = element.role == application::TextRole::PrimaryValue;
     if (primary) {
         speed_drawn_this_frame_ = true;
@@ -718,12 +724,14 @@ void LvglRoadSceneCanvas::draw_text(
         }
         return secondary_foreground;
     }();
-    lv_obj_set_style_text_font(&label, font, LV_PART_MAIN);
-    lv_obj_set_style_text_color(&label, lv_color_hex(color), LV_PART_MAIN);
+    if (lv_obj_get_style_text_font(&label, LV_PART_MAIN) != font)
+        lv_obj_set_style_text_font(&label, font, LV_PART_MAIN);
+    if (!lv_color_eq(lv_obj_get_style_text_color(&label, LV_PART_MAIN), lv_color_hex(color)))
+        lv_obj_set_style_text_color(&label, lv_color_hex(color), LV_PART_MAIN);
 
     switch (element.role) {
     case application::TextRole::PrimaryValue:
-        lv_obj_align(&label, LV_ALIGN_TOP_LEFT, px(20),
+        align_object(&label, LV_ALIGN_TOP_LEFT, px(20),
                      px(23));
         break;
     case application::TextRole::Unit: {
@@ -741,15 +749,20 @@ void LvglRoadSceneCanvas::draw_text(
     case application::TextRole::StatusInfo:
     case application::TextRole::StatusWarning:
     case application::TextRole::StatusCritical:
-        lv_obj_align(&label, LV_ALIGN_LEFT_MID, px(24), -px(8));
+        align_object(&label, LV_ALIGN_LEFT_MID, px(24), -px(8));
         break;
     case application::TextRole::Gear:
-        lv_obj_align(&label, LV_ALIGN_RIGHT_MID, px(-24), -px(8));
+        align_object(&label, LV_ALIGN_RIGHT_MID, px(-24), -px(8));
         break;
     case application::TextRole::SpeedLimit:
-        lv_obj_align(speed_limit_sign_, LV_ALIGN_TOP_RIGHT,
+        align_object(speed_limit_sign_, LV_ALIGN_TOP_RIGHT,
             px(-24), px(32));
-        lv_obj_align_to(&label, speed_limit_sign_, LV_ALIGN_CENTER, 0, 0);
+        lv_obj_update_layout(root_);
+        align_object(&label, LV_ALIGN_TOP_LEFT,
+            lv_obj_get_x(speed_limit_sign_) +
+                (lv_obj_get_width(speed_limit_sign_) - lv_obj_get_width(&label)) / 2,
+            lv_obj_get_y(speed_limit_sign_) +
+                (lv_obj_get_height(speed_limit_sign_) - lv_obj_get_height(&label)) / 2);
         show(*speed_limit_sign_);
         break;
     }
@@ -761,12 +774,14 @@ void LvglRoadSceneCanvas::draw_power(const application::PowerBarElement& element
     if (level == 0 || power_fill_ == nullptr) {
         return;
     }
+    power_drawn_ = true;
     const auto magnitude = level < 0 ? -level : level;
     const int width = std::max<std::int32_t>(1, (magnitude * 200 + 500) / 1000);
     lv_obj_set_pos(power_fill_, px(level > 0 ? 200 - width : 200), 0);
     lv_obj_set_size(power_fill_, px(width), px(12));
-    lv_obj_set_style_bg_color(power_fill_,
-        lv_color_hex(level > 0 ? secondary_foreground : 0x5CBD68U), 0);
+    const auto color = lv_color_hex(level > 0 ? secondary_foreground : 0x5CBD68U);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(power_fill_, 0), color))
+        lv_obj_set_style_bg_color(power_fill_, color, 0);
     show(*power_fill_);
 }
 
@@ -797,23 +812,14 @@ void LvglRoadSceneCanvas::draw_symbol(
 
     lv_obj_t& image = footer_icon ? *status_autopilot_ : *image_slots_[next_image_slot_++];
     set_image_source(&image, descriptor);
-    lv_obj_set_style_image_opa(
-        &image,
-        element.role == application::SymbolRole::TurnSignal &&
-                !element.illuminated
-            ? LV_OPA_50
-            : LV_OPA_COVER,
-        LV_PART_MAIN);
-
+    const auto opacity = static_cast<lv_opa_t>(
+        element.role == application::SymbolRole::TurnSignal && !element.illuminated
+            ? LV_OPA_50 : LV_OPA_COVER);
+    if (lv_obj_get_style_image_opa(&image, LV_PART_MAIN) != opacity)
+        lv_obj_set_style_image_opa(&image, opacity, LV_PART_MAIN);
+    if (footer_icon) autopilot_drawn_ = true;
     if (element.role == application::SymbolRole::Autopilot &&
-        element.symbol == application::Symbol::Autopilot) {
-        for (lv_obj_t* line : road_line_slots_) {
-            if (line != nullptr) {
-                lv_obj_set_style_line_color(
-                    line, lv_color_hex(autopilot_blue), LV_PART_MAIN);
-            }
-        }
-    }
+        element.symbol == application::Symbol::Autopilot) assisted_lane_ = true;
 
     std::array<std::int16_t, 2> position{element.horizontal_offset, element.vertical_offset};
     {
@@ -825,7 +831,7 @@ void LvglRoadSceneCanvas::draw_symbol(
             position = {0, static_cast<std::int16_t>(-px(8))};
         else position[0] = 370;
     }
-    lv_obj_align(
+    align_object(
         &image,
         LV_ALIGN_CENTER,
         position[0],
@@ -839,8 +845,9 @@ void LvglRoadSceneCanvas::draw_edge_gradient(
     const application::EdgeGradientElement& element) {
     const auto vehicle_index =
         element.edge == application::DisplayEdge::Left ? 0U : 1U;
+    vehicle_drawn_[vehicle_index] = true;
     lv_obj_t& vehicle = *blind_spot_vehicle_slots_[vehicle_index];
-    lv_obj_align(
+    align_object(
         &vehicle,
         LV_ALIGN_CENTER,
         static_cast<std::int16_t>((element.edge == application::DisplayEdge::Left ? -1 : 1) *
@@ -851,11 +858,13 @@ void LvglRoadSceneCanvas::draw_edge_gradient(
 
 void LvglRoadSceneCanvas::draw_battery(const application::BatteryChargeElement& element) {
     if (battery_group_ == nullptr || element.percent > 100) return;
+    battery_drawn_ = true;
     const auto percent = element.percent;
     const auto width = ((50) * percent + 50) / 100;
     lv_obj_set_width(battery_fill_, px(width));
-    lv_obj_set_style_bg_color(battery_fill_,
-        lv_color_hex(percent <= 20 ? 0xFFB000 : 0x5CBD68), LV_PART_MAIN);
+    const auto color = lv_color_hex(percent <= 20 ? 0xFFB000 : 0x5CBD68);
+    if (!lv_color_eq(lv_obj_get_style_bg_color(battery_fill_, LV_PART_MAIN), color))
+        lv_obj_set_style_bg_color(battery_fill_, color, LV_PART_MAIN);
     if (width == 0) hide(battery_fill_);
     else show(*battery_fill_);
     // Small bounded stack buffer: no heap formatting or per-frame widget allocation.
@@ -865,11 +874,23 @@ void LvglRoadSceneCanvas::draw_battery(const application::BatteryChargeElement& 
     if (percent >= 10) text[index++] = static_cast<char>('0' + (percent / 10) % 10);
     text[index++] = static_cast<char>('0' + percent % 10);
     text[index++] = '%';
-    lv_label_set_text(battery_label_, text);
+    if (std::string_view{lv_label_get_text(battery_label_)} != text)
+        lv_label_set_text(battery_label_, text);
     show(*battery_group_);
 }
 
 void LvglRoadSceneCanvas::end_frame() {
+    for (std::size_t index = 0; index < text_slots_.size(); ++index)
+        if (!text_drawn_[index]) hide(text_slots_[index]);
+    for (std::size_t index = next_image_slot_; index < image_slots_.size(); ++index)
+        hide(image_slots_[index]);
+    for (std::size_t side = 0; side < blind_spot_vehicle_count; ++side)
+        if (!vehicle_drawn_[side]) hide(blind_spot_vehicle_slots_[side]);
+    if (!text_drawn_[text_slot(application::TextRole::SpeedLimit)]) hide(speed_limit_sign_);
+    if (!power_drawn_) hide(power_fill_);
+    if (!battery_drawn_) hide(battery_group_);
+    if (!autopilot_drawn_) hide(status_autopilot_);
+
     // Keep warning sources stable across frames. Resetting red to gray in
     // begin_frame and back to red during rendering repeatedly reopened images.
     for (std::size_t side = 0; side < blind_spot_vehicle_count; ++side) {
@@ -896,13 +917,15 @@ void LvglRoadSceneCanvas::end_frame() {
         }
     }
     const std::size_t rows = juniper_rows;
-    // A matching active turn signal and occupied blind spot override lane color.
-    // Keep the warning stable through the signal's dim blink phase.
+    // Apply only the final color, without resetting an active blue/red lane
+    // to white at the start of every telemetry frame.
     for (std::size_t index = 0; index < rows * 2; ++index) {
-        if (turn_signal_active_[index / rows] &&
-            !lv_obj_has_flag(blind_spot_vehicle_slots_[index / rows], LV_OBJ_FLAG_HIDDEN))
-            lv_obj_set_style_line_color(road_line_slots_[index],
-                lv_color_hex(blind_spot_red), LV_PART_MAIN);
+        const bool warning = turn_signal_active_[index / rows] &&
+            !lv_obj_has_flag(blind_spot_vehicle_slots_[index / rows], LV_OBJ_FLAG_HIDDEN);
+        const auto color = lv_color_hex(warning ? blind_spot_red :
+            assisted_lane_ ? autopilot_blue : lane_foreground);
+        if (!lv_color_eq(lv_obj_get_style_line_color(road_line_slots_[index], LV_PART_MAIN), color))
+            lv_obj_set_style_line_color(road_line_slots_[index], color, LV_PART_MAIN);
     }
     for (std::size_t index = 0; index < outer_line_slots_.size(); ++index) {
         auto* line = outer_line_slots_[index];
@@ -914,9 +937,9 @@ void LvglRoadSceneCanvas::end_frame() {
     const auto& ego_image = vehicle_image(-1, false, parked);
     set_image_source(road_vehicle_, &ego_image);
     {
-        if (parked) lv_obj_align(road_vehicle_, LV_ALIGN_BOTTOM_MID, 0,
+        if (parked) align_object(road_vehicle_, LV_ALIGN_BOTTOM_MID, 0,
             (ego_image.header.h + 4) / 8);
-        else lv_obj_align(road_vehicle_, LV_ALIGN_CENTER, 0, px(51));
+        else align_object(road_vehicle_, LV_ALIGN_CENTER, 0, px(51));
     }
     if (!speed_drawn_this_frame_) {
         road_speed_kmh_ = 0;
