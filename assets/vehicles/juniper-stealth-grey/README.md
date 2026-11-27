@@ -16,8 +16,9 @@ preserves alpha, uses Lanczos resizing and mirrors the adjacent vehicle for the
 right lane. It does not recolor or synthesize artwork.
 
 The wide Road Scene follows the Rive Juniper composition in native 800×480
-coordinates, mapped once to native pixel positions with a footer anchored to
-the bottom of the Waveshare 600×450 surface. The ego and badge are reduced to
+coordinates, mapped to native pixel positions on the Waveshare 600×450 surface.
+The composition starts at the top and leaves its 45-pixel spacer below the footer.
+The ego and badge are reduced to
 88×108 and 44×43 native pixels respectively. The
 lane geometry uses the source `road_projection_cache.py` values: 86–398 vertical
 range, 86–166 lane width, and 10.365 metres per animation cycle. The supplied

@@ -208,13 +208,13 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
     };
     const auto positive = render(500, "D");
     unsigned red_sign = 0;
-    for (int y = 69; y < 141; ++y)
+    for (int y = 24; y < 96; ++y)
         for (int x = 510; x < 582; ++x)
             red_sign += positive[y * 600 + x] == lv_color_to_u16(lv_color_hex(0xE02020));
     CHECK(red_sign > 500);
     unsigned lane_dashes = 0;
     bool previous_blue_row = false;
-    for (int y = 140; y < 384; ++y) {
+    for (int y = 95; y < 339; ++y) {
         bool blue_row = false;
         for (int x = 225; x < 278; ++x) {
             const auto pixel = positive[y * 600 + x];
@@ -227,18 +227,20 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
         previous_blue_row = blue_row;
     }
     CHECK_EQ(lane_dashes, 4U); // Live Rive photo: four longer feathered markings.
-    CHECK_EQ(positive[446 * 600 + 260], lv_color_to_u16(lv_color_hex(0xB8C1C5)));
+    CHECK_EQ(positive[401 * 600 + 260], lv_color_to_u16(lv_color_hex(0xB8C1C5)));
     unsigned bar_width = 0;
     for (int x = 0; x < 600; ++x)
-        if (positive[445 * 600 + x] != 0) ++bar_width;
+        if (positive[400 * 600 + x] != 0) ++bar_width;
     CHECK_EQ(bar_width, 300U);
     unsigned bar_height = 0;
-    for (int y = 435; y < 450; ++y)
+    for (int y = 390; y < 405; ++y)
         if (positive[y * 600 + 200] == lv_color_to_u16(lv_color_hex(0x2B3236))) ++bar_height;
     CHECK_EQ(bar_height, 9U);
+    CHECK(std::all_of(positive.begin() + 405 * 600, positive.end(),
+        [](auto pixel) { return pixel == 0; })); // Former top spacer is now below the footer.
     const auto regen = render(-500, "D");
-    CHECK_EQ(regen[446 * 600 + 340], lv_color_to_u16(lv_color_hex(0x5CBD68)));
-    CHECK_EQ(regen[446 * 600 + 260], lv_color_to_u16(lv_color_hex(0x2B3236)));
+    CHECK_EQ(regen[401 * 600 + 340], lv_color_to_u16(lv_color_hex(0x5CBD68)));
+    CHECK_EQ(regen[401 * 600 + 260], lv_color_to_u16(lv_color_hex(0x2B3236)));
     clock = 100;
     fixture.display->process();
     fixture.display->refresh();

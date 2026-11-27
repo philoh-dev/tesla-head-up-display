@@ -497,11 +497,11 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
         const auto main_height = 468;
         const auto footer_height = status_height;
         const auto width = 800;
-        // Native coordinates avoid a full-scene offscreen layer and resampling
-        // on every road-animation tick. Preserve the approved panel positions.
-        root_ = create_region(*composition, 45, px(main_height), px(width));
+        // Place the composition at the top; its former 45-pixel top spacer
+        // now remains below the footer. Geometry inside each region is unchanged.
+        root_ = create_region(*composition, 0, px(main_height), px(width));
         const auto footer_top = 540 - footer_height;
-        status_bar_ = create_region(*composition, 45 + px(footer_top), px(footer_height), px(width));
+        status_bar_ = create_region(*composition, px(footer_top), px(footer_height), px(width));
         if (root_ == nullptr || status_bar_ == nullptr) return false;
         status_autopilot_ = lv_image_create(status_bar_);
         if (status_autopilot_ == nullptr) return false;

@@ -11,8 +11,9 @@ power/regen gauge fills from the center, gray for consumption and green for rege
 
 Road Scene uses the approved Model Y Juniper Stealth Grey artwork from the Rive
 dashboard. Speed and speed limit stay at the top. The entire road/vehicle group
-sits 36 physical pixels lower inside its driving region. The footer is anchored
-to the bottom at y=396 with height 54; enlarged content fits inside it. Its power
+sits 36 physical pixels lower inside its driving region. The composition starts
+at the top, with the former 45-pixel top spacer below its footer. The footer starts
+at y=351 with height 54; enlarged content fits inside it. Its power
 gauge stays 300 px wide and is 9 px tall.
 
 Perspective inner dividers use four long, feathered dashes plus a horizon sample,

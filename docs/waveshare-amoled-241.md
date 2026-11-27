@@ -5,7 +5,8 @@ QSPI at 600×450 in landscape. It shares the True HUD canvas, telemetry and Dash
 BLE client with both dashboard layouts. Both True HUD and Road Scene are included;
 swipe left or right with one finger to switch when you release it. The current
 telemetry remains available across switches. Road Scene keeps the driving
-region's original proportions and anchors its footer to the panel's bottom edge.
+region's original proportions. Its composition starts at the top, placing the
+45-pixel spacer below the footer instead of above the HUD.
 Its Juniper Stealth Grey composition reuses the approved Rive-dashboard artwork,
 with fading perspective lanes, occupied outer boundaries and a footer power bar.
 The live Rive reference photo guides the long, feathered dash treatment.
