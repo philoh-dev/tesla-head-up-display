@@ -16,12 +16,14 @@ param(
     [string]$Board = 'waveshare_241_v2',
     [ValidateSet('true_hud', 'road_scene')]
     [string]$Layout = 'true_hud',
-    [ValidateSet('normal', 'demo', 'display_self_test')]
+    [ValidateSet('normal', 'demo', 'display_self_test', 'optical_calibration')]
     [string]$Mode = 'normal',
     [ValidateRange(115200, 2000000)]
     [int]$Baud = 460800,
     [string]$IdfPath = $env:IDF_PATH,
     [switch]$NoMonitor,
+    [switch]$OpticalCorrection = $true,
+    [switch]$NoOpticalCorrection,
     [switch]$BuildOnly,
     [switch]$DryRun
 )
@@ -37,7 +39,8 @@ $commonArguments = @(
     '-C', $firmwareDirectory, '-B', $buildDirectory,
     '-DIDF_TARGET=esp32s3', "-DTESLA_HEADUP_BOARD_PROFILE=$Board",
     "-DTESLA_HEADUP_DASHBOARD_LAYOUT=$Layout",
-    "-DTESLA_HEADUP_FIRMWARE_MODE=$Mode", "-DSDKCONFIG=$sdkconfigPath"
+    "-DTESLA_HEADUP_FIRMWARE_MODE=$Mode", "-DSDKCONFIG=$sdkconfigPath",
+    "-DTESLA_HEADUP_OPTICAL_CORRECTION=$(if ($OpticalCorrection -and -not $NoOpticalCorrection) { 'ON' } else { 'OFF' })"
 )
 $flashArguments = @($commonArguments)
 if ($Port) { $flashArguments += @('-p', $Port) }

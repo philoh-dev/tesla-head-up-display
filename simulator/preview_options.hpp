@@ -5,6 +5,8 @@ namespace tesla_headup::simulator {
 struct PreviewOptions {
     bool preview_road_scene{false};
     bool preview_true_hud{false};
+    bool calibration_grid{false};
+    bool optical_correction{false};
     int preview_speed{135};
     int preview_speed_limit{50};
     std::string_view error{};
@@ -17,6 +19,8 @@ struct PreviewOptions {
             if (arg == "--screenshot" && index + 1 < count) { ++index; }
             else if (arg == "--preview-road-scene") options.preview_road_scene = true;
             else if (arg == "--preview-true-hud") options.preview_true_hud = true;
+            else if (arg == "--calibration-grid") options.calibration_grid = true;
+            else if (arg == "--optical-correction") options.optical_correction = true;
             else if (arg == "--preview-speed" || arg == "--preview-speed-limit") {
                 const bool limit = arg == "--preview-speed-limit";
                 if (++index >= count) { options.error = "Preview speed requires an integer value"; return options; }

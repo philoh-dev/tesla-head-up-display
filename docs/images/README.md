@@ -7,6 +7,8 @@ using synthetic telemetry rather than live vehicle data.
 - [Road Scene](waveshare-road-scene.png)
 - [Occupied outer boundaries](waveshare-road-scene-boundaries.png)
 - [Park](waveshare-road-scene-park.png)
+- [Optical calibration reference](waveshare-optical-calibration.png)
+- [Optical prewarp: panel output, visually confirmed on the bench combiner](waveshare-optical-trial.png)
 - [True HUD with left warning](dashboard-true-hud.png)
 - [Road Scene with left warning](dashboard-road-scene-simulator.png)
 - [Road Scene with right warning](dashboard-road-scene-right-signal.png)

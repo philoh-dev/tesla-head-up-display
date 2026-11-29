@@ -8,6 +8,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 
 PREVIEWS = {
+    "waveshare-optical-calibration": ("--calibration-grid",),
+    "waveshare-optical-trial": ("--calibration-grid", "--optical-correction"),
     "waveshare-true-hud": ("--preview-true-hud", "--preview-no-turn-signal", "--preview-no-blind-spots"),
     "waveshare-road-scene": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots"),
     "waveshare-road-scene-boundaries": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-both-blind-spots"),

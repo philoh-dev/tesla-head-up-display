@@ -46,6 +46,7 @@ if(TESLA_HEADUP_BUILD_TESTS)
     add_executable(tesla_headup_lvgl_dashboard_canvas_tests ../tests/test_main.cpp
         ../tests/integration/lvgl_true_hud_dashboard_canvas_test.cpp
         ../tests/integration/prepared_image_storage_test.cpp)
+    target_sources(tesla_headup_lvgl_dashboard_canvas_tests PRIVATE ../tests/integration/vertical_optical_warp_test.cpp)
     target_include_directories(tesla_headup_lvgl_dashboard_canvas_tests PRIVATE ../tests/support)
     target_link_libraries(tesla_headup_lvgl_dashboard_canvas_tests PRIVATE tesla_headup_lvgl_dashboard_canvas tesla_headup_hud_runtime tesla_headup_dashkit_tesla)
     target_compile_features(tesla_headup_lvgl_dashboard_canvas_tests PRIVATE cxx_std_20)

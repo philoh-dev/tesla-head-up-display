@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
+#include <new>
 
 namespace tesla_headup::platform {
 namespace {
@@ -95,6 +97,12 @@ esp_err_t Rm690b0Display::command(
     return spi_device_polling_transmit(static_cast<spi_device_handle_t>(spi_), &transfer);
 }
 
+esp_err_t Rm690b0Display::set_optical_correction(bool enabled) noexcept {
+    if (spi_ != nullptr || display_ != nullptr) return ESP_ERR_INVALID_STATE;
+    optical_correction_requested_ = enabled;
+    return ESP_OK;
+}
+
 esp_err_t Rm690b0Display::initialize() noexcept {
     if (ready()) return ESP_OK;
     // A partially initialized device must be rebooted before another attempt.
@@ -135,6 +143,14 @@ esp_err_t Rm690b0Display::initialize() noexcept {
     vTaskDelay(pdMS_TO_TICKS(10));
     buffer_ = heap_caps_malloc(buffer_bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (buffer_ == nullptr) return ESP_ERR_NO_MEM;
+    if (optical_correction_requested_) {
+        optical_warp_.reset(new (std::nothrow) VerticalOpticalWarp(bench_optical_profile));
+        if (!optical_warp_ || !optical_warp_->valid()) return ESP_ERR_INVALID_ARG;
+        optical_frame_ = static_cast<std::uint16_t*>(heap_caps_calloc(
+            logical_width * logical_height, sizeof(std::uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!optical_frame_) return ESP_ERR_NO_MEM;
+        ESP_LOGI(tag, "Single-view optical correction enabled (29977; visually confirmed with 29981)");
+    }
     // Clear controller RAM while brightness is zero, including untouched margins.
     std::fill_n(static_cast<std::uint8_t*>(buffer_), buffer_bytes, 0);
     for (int y = 0; y < logical_height; y += buffer_lines) {
@@ -222,15 +238,44 @@ esp_err_t Rm690b0Display::write_pixels(
     return spi_device_polling_transmit(static_cast<spi_device_handle_t>(spi_), &transfer);
 }
 
+void Rm690b0Display::transmit_area(const lv_area_t& area, std::uint8_t* pixels) noexcept {
+    const auto started = esp_timer_get_time();
+    ESP_ERROR_CHECK_WITHOUT_ABORT(write_pixels(area, pixels));
+    transfer_microseconds_ += esp_timer_get_time() - started;
+    transferred_bytes_ += static_cast<std::uint64_t>(area.x2-area.x1+1)*(area.y2-area.y1+1)*2;
+}
+
 void Rm690b0Display::flush(
     lv_display_t* display, const lv_area_t* area, std::uint8_t* pixels) {
     auto* self = static_cast<Rm690b0Display*>(lv_display_get_user_data(display));
-    const auto started = esp_timer_get_time();
-    ESP_ERROR_CHECK_WITHOUT_ABORT(self->write_pixels(*area, pixels));
-    self->transfer_microseconds_ += esp_timer_get_time() - started;
-    self->transferred_bytes_ += static_cast<std::uint64_t>(area->x2 - area->x1 + 1) *
-                                (area->y2 - area->y1 + 1) * 2;
-    if (lv_display_flush_is_last(display)) ++self->frame_count_;
+    const bool last = lv_display_flush_is_last(display);
+    if (self->optical_warp_) {
+        // Preserve native, unmirrored RGB565 before the DMA buffer is reused.
+        const auto width = area->x2-area->x1+1;
+        for (int y = area->y1; y <= area->y2; ++y)
+            std::memcpy(self->optical_frame_ + y*logical_width + area->x1,
+                        pixels + (y-area->y1)*width*2, static_cast<std::size_t>(width)*2);
+        self->optical_dirty_.add(self->optical_warp_->affected_output(
+            {area->x1,area->y1,area->x2,area->y2}));
+        if (last) {
+            // Merge partial flushes first, avoiding a warp halo per 20-line chunk.
+            for (const auto region : self->optical_dirty_.areas()) {
+                for (int y = region.y1; y <= region.y2; y += buffer_lines) {
+                    const int bottom = std::min(y+buffer_lines-1,region.y2);
+                    const OpticalRect rect{region.x1,y,region.x2,bottom};
+                    const bool rendered = self->optical_warp_->render(
+                        {self->optical_frame_,logical_width*logical_height}, rect,
+                        {static_cast<std::uint16_t*>(self->buffer_),buffer_bytes/2});
+                    if (rendered) {
+                        const lv_area_t output{rect.x1,rect.y1,rect.x2,rect.y2};
+                        self->transmit_area(output,static_cast<std::uint8_t*>(self->buffer_));
+                    } else ESP_LOGE(tag,"Optical remap rejected an output region");
+                }
+            }
+            self->optical_dirty_.clear();
+        }
+    } else self->transmit_area(*area,pixels);
+    if (last) ++self->frame_count_;
     // Polling DMA has finished before LVGL can reuse the buffer.
     lv_display_flush_ready(display);
 }

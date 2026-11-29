@@ -1,4 +1,5 @@
 #include "lvgl_sdl_display.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/optical_calibration.hpp"
 #include <algorithm>
 namespace tesla_headup::simulator {
 LvglSdlDisplay::LvglSdlDisplay(SDL_Renderer& renderer, PreviewOptions options)
@@ -6,6 +7,8 @@ LvglSdlDisplay::LvglSdlDisplay(SDL_Renderer& renderer, PreviewOptions options)
     lv_init();
     lv_tick_set_cb([] { return SDL_GetTicks(); });
     if (!options.error.empty()) return;
+    if (options.optical_correction)
+        optical_warp_ = std::make_unique<platform::VerticalOpticalWarp>(platform::bench_optical_profile);
     (void)SDL_RenderSetLogicalSize(&renderer_, width, height);
     texture_ = SDL_CreateTexture(&renderer_, SDL_PIXELFORMAT_RGB565,
                                 SDL_TEXTUREACCESS_STREAMING, width, height);
@@ -20,6 +23,11 @@ LvglSdlDisplay::LvglSdlDisplay(SDL_Renderer& renderer, PreviewOptions options)
     if (!canvas_.initialize(*display_)) { lv_display_delete(display_); display_ = nullptr; }
     else if (options.preview_road_scene) (void)canvas_.select_layout(platform::DashboardLayout::RoadScene);
     else if (options.preview_true_hud) (void)canvas_.select_layout(platform::DashboardLayout::TrueHud);
+    if (display_ && options.calibration_grid && !platform::create_optical_calibration_grid(*display_)) {
+        canvas_.shutdown();
+        lv_display_delete(display_);
+        display_ = nullptr;
+    }
 }
 LvglSdlDisplay::~LvglSdlDisplay() {
     canvas_.shutdown();
@@ -67,7 +75,12 @@ void LvglSdlDisplay::receive(const lv_area_t& area, const std::uint8_t* pixels) 
     frame_dirty_ = true;
 }
 void LvglSdlDisplay::present() noexcept {
-    for (int y = 0; y < height; ++y)
+    if (optical_warp_) {
+        (void)optical_warp_->render(panel_ram_,{0,0,width-1,height-1},presented_frame_);
+        if (projection_mirrored_)
+            for (int y = 0; y < height; ++y)
+                std::reverse(presented_frame_.begin()+y*width,presented_frame_.begin()+(y+1)*width);
+    } else for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x)
             presented_frame_[y * width + x] = panel_ram_[y * width +
                 (projection_mirrored_ ? width - 1 - x : x)];

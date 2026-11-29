@@ -83,10 +83,31 @@ TEST_CASE("Waveshare True HUD fits the 600x450 panel through startup and speed c
         auto* sign = lv_obj_get_child(session.root(), 0);
         CHECK_EQ(lv_obj_get_width(sign), 72);
         CHECK_EQ(lv_obj_get_height(sign), 72);
-        CHECK(lv_obj_get_y(sign) >= 150);
-        CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 230);
-        CHECK(lv_obj_get_y(session.label(3)) > 350);
-        CHECK(lv_obj_get_y(session.power_track()) > 350);
+        CHECK(lv_obj_get_y(sign) >= 170);
+        CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 250);
+        CHECK(lv_obj_get_y(session.label(3)) > 300);
+        CHECK(lv_obj_get_y(session.label(3)) < 350);
+        CHECK(lv_obj_get_y(session.power_track()) > 300);
+        CHECK(lv_obj_get_y(session.power_track()) < 370);
+        CHECK(std::all_of(session.pixels.begin() + 364 * 600, session.pixels.end(),
+            [](auto pixel) { return pixel == 0; }));
+    }
+}
+
+TEST_CASE("True HUD hides speed and the complete power track only for a fresh Park gear") {
+    Session session;
+    for (const auto gear : {"D", "P", "R", "P", ""}) {
+        session.canvas.begin_frame();
+        session.canvas.draw_text({.text="0", .role=application::TextRole::PrimaryValue});
+        session.canvas.draw_text({.text="km/h", .role=application::TextRole::Unit});
+        if (std::string_view{gear} != "")
+            session.canvas.draw_text({.text=gear, .role=application::TextRole::Gear});
+        session.canvas.draw_power({.permille=-500});
+        session.canvas.end_frame();
+        const bool parked = std::string_view{gear} == "P";
+        CHECK_EQ(lv_obj_has_flag(session.label(0), LV_OBJ_FLAG_HIDDEN), parked);
+        CHECK_EQ(lv_obj_has_flag(session.label(1), LV_OBJ_FLAG_HIDDEN), parked);
+        CHECK_EQ(lv_obj_has_flag(session.power_track(), LV_OBJ_FLAG_HIDDEN), parked);
     }
 }
 

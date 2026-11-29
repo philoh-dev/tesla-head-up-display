@@ -1,4 +1,5 @@
 #include "tesla_headup/adapters/lvgl_dashboard/lvgl_layout_canvas.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/dashboard_geometry.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/speed_font.hpp"
 #include "src/draw/lv_draw_private.h"
@@ -50,7 +51,7 @@ std::size_t text_slot(application::TextRole role) noexcept {
     return 0;
 }
 constexpr auto speed_rail_marker = 0x2B3236U;
-constexpr std::int32_t driving_height = 408; // Rive design-space road height, mapped to 306 panel pixels.
+constexpr std::int32_t driving_height = 408; // Rive reference height, before panel mapping and clearance.
 constexpr std::int32_t status_height = 72;
 
 
@@ -67,6 +68,14 @@ constexpr int juniper_bottom = 398;
 constexpr std::uint32_t juniper_cycle_units = 37'314; // 10.365 metres * 3600.
 constexpr int scale_px(int value) {
     return value < 0 ? -((-value * 3 + 2) / 4) : (value * 3 + 2) / 4;
+}
+
+constexpr int scenery_height_px = scale_px(driving_height) - additional_bottom_margin;
+constexpr float scenery_y_scale = static_cast<float>(scenery_height_px) / driving_height;
+constexpr int road_y(int value) {
+    const int magnitude = value < 0 ? -value : value;
+    const int scaled = (magnitude * scenery_height_px + driving_height / 2) / driving_height;
+    return value < 0 ? -scaled : scaled;
 }
 
 
@@ -111,9 +120,9 @@ int rive_road_alpha(int panel_y) {
     // This depth fade is stationary. Sample it once instead of repeating the
     // float interpolation for every dash, scanline and partial-buffer flush.
     static const auto values = [] {
-        std::array<std::uint8_t, 307> result{};
+        std::array<std::uint8_t, scenery_height_px + 1> result{};
         for (std::size_t y = 0; y < result.size(); ++y)
-            result[y] = static_cast<std::uint8_t>(sample_rive_road_alpha(y / 0.75F));
+            result[y] = static_cast<std::uint8_t>(sample_rive_road_alpha(y / scenery_y_scale));
         return result;
     }();
     return panel_y < 0 || panel_y >= static_cast<int>(values.size()) ? 0 : values[panel_y];
@@ -123,44 +132,42 @@ void draw_rive_road_marking(lv_layer_t* layer, const lv_area_t& clip,
                             const lv_area_t& bounds, const lv_draw_line_dsc_t& original,
                             const RoadRay& ray, lv_opa_t opacity) {
     constexpr float scale = 0.75F;
-    const float middle = ((original.p1.y + original.p2.y) * 0.5F - bounds.y1) / scale;
-    const float depth = std::clamp((middle - 86.4F) / 312.0F, 0.0F, 1.0F);
-    // Rive INNER_STROKE = 4/2.25 .. 16/2.25, sampled at each dash's midpoint.
-    const int dash_width = std::max(1, static_cast<int>(std::lround(
-        (4 + 12 * depth) / 2.25F * scale)));
-    lv_draw_line_dsc_t stroke;
-    lv_draw_line_dsc_init(&stroke);
-    stroke.p1 = original.p1;
-    stroke.p2 = original.p2;
-    stroke.color = original.color;
-    stroke.round_start = !ray.outer;
-    stroke.round_end = !ray.outer;
+    auto top = original.p1;
+    auto bottom = original.p2;
+    if (!ray.outer) {
+        // Dash endpoints only define the reveal window. Rasterize the same
+        // full-length tapered ray at every phase, avoiding moving slope and
+        // midpoint-width rounding that made the lane visibly breathe.
+        const bool right = original.p1.x + original.p2.x > bounds.x1 + bounds.x2;
+        top = {static_cast<lv_value_precise_t>(bounds.x1 + scale_px(project_lane_x(false, right, juniper_top))),
+               static_cast<lv_value_precise_t>(bounds.y1 + road_y(juniper_top))};
+        bottom = {static_cast<lv_value_precise_t>(bounds.x1 + scale_px(project_lane_x(false, right, juniper_bottom))),
+                  static_cast<lv_value_precise_t>(bounds.y1 + road_y(juniper_bottom))};
+    }
     lv_draw_triangle_dsc_t boundary;
     lv_draw_triangle_dsc_init(&boundary);
-    if (ray.outer) {
-        // The outer boundary is one tapered silhouette, not a stack of
-        // integer-width strokes. Extrapolate its zero-width apex from the
-        // Rive 4/2.25 .. 12/2.25 stroke widths (top is one third of bottom).
-        const float dx = original.p2.x - original.p1.x;
-        const float dy = original.p2.y - original.p1.y;
-        const float half_width = (12 / 2.25F) * scale *
-            std::hypot(1.0F, dx / dy) * 0.5F;
-        boundary.p[0] = {static_cast<lv_value_precise_t>(std::lround(original.p1.x - dx * 0.5F)),
-                         static_cast<lv_value_precise_t>(std::lround(original.p1.y - dy * 0.5F))};
-        boundary.p[1] = {static_cast<lv_value_precise_t>(std::lround(original.p2.x - half_width)), original.p2.y};
-        boundary.p[2] = {static_cast<lv_value_precise_t>(std::lround(original.p2.x + half_width)), original.p2.y};
-        boundary.color = original.color;
-    }
-    const int padding = dash_width / 2 + 2;
+    // Rive widths are 4..16 for the inner lane and 4..12 for the outer.
+    // One triangle gives a continuous stationary taper without width steps.
+    const float bottom_width = ray.outer ? 12.0F : 16.0F;
+    const float apex_extension = 4.0F / (bottom_width - 4.0F);
+    const float dx = bottom.x - top.x;
+    const float dy = bottom.y - top.y;
+    const float half_width = (bottom_width / 2.25F) * scale *
+        std::hypot(1.0F, dx / dy) * 0.5F;
+    boundary.p[0] = {static_cast<lv_value_precise_t>(std::lround(top.x - dx * apex_extension)),
+                     static_cast<lv_value_precise_t>(std::lround(top.y - dy * apex_extension))};
+    boundary.p[1] = {static_cast<lv_value_precise_t>(std::lround(bottom.x - half_width)), bottom.y};
+    boundary.p[2] = {static_cast<lv_value_precise_t>(std::lround(bottom.x + half_width)), bottom.y};
+    boundary.color = original.color;
+    constexpr int padding = 5;
     const int first = std::max<int>(clip.y1, static_cast<int>(original.p1.y) - padding);
     const int last = std::min<int>(clip.y2, static_cast<int>(original.p2.y) + padding);
     const auto saved_clip = layer->_clip_area;
-    const float start = (original.p1.y - bounds.y1) / scale;
-    const float end = (original.p2.y - bounds.y1) / scale;
+    const float start = (original.p1.y - bounds.y1) / scenery_y_scale;
+    const float end = (original.p2.y - bounds.y1) / scenery_y_scale;
     const float inverse_length = 1.0F / std::max(1.0F, end - start);
     const auto paint_at = [&](int row) {
-        const float source_y = (row - bounds.y1) / scale;
-        const int width = dash_width;
+        const float source_y = (row - bounds.y1) / scenery_y_scale;
         int alpha = opacity * rive_road_alpha(row - bounds.y1) / 255;
         if (!ray.outer) {
             // The supplied live-dashboard image feathers both ends of every
@@ -169,7 +176,7 @@ void draw_rive_road_marking(lv_layer_t* layer, const lv_area_t& clip,
             const float feather = std::clamp(std::min(along, 1 - along) / 0.2F, 0.0F, 1.0F);
             alpha = static_cast<int>(alpha * feather * feather * (3 - 2 * feather));
         }
-        return std::pair{width, alpha};
+        return alpha;
     };
     // Evaluate the fade per pixel row to avoid visible bands. Equal adjacent
     // rows share one draw task, including the long opaque part of each dash.
@@ -180,15 +187,9 @@ void draw_rive_road_marking(lv_layer_t* layer, const lv_area_t& clip,
         layer->_clip_area = clip;
         layer->_clip_area.y1 = y;
         layer->_clip_area.y2 = end;
-        stroke.width = paint.first;
-        stroke.opa = static_cast<lv_opa_t>(paint.second);
-        if (stroke.opa != 0) {
-            if (ray.outer) {
-                boundary.opa = stroke.opa;
-                lv_draw_triangle(layer, &boundary);
-            } else {
-                lv_draw_line(layer, &stroke);
-            }
+        boundary.opa = static_cast<lv_opa_t>(paint);
+        if (boundary.opa != 0) {
+            lv_draw_triangle(layer, &boundary);
         }
         y = end + 1;
     }
@@ -372,7 +373,7 @@ bool create_road_scene(
         line_points[index] = road_lines[index].points;
         for (auto& point : line_points[index]) {
             point.x = scale_px(static_cast<int>(point.x));
-            point.y = scale_px(static_cast<int>(point.y));
+            point.y = road_y(static_cast<int>(point.y));
         }
         set_native_segment(line, line_points[index]);
         lv_obj_set_style_line_color(line, lv_color_hex(lane_foreground), LV_PART_MAIN);
@@ -387,7 +388,7 @@ bool create_road_scene(
         outer_geometry(outer_points[index], outer_points[index], index >= juniper_rows);
         for (auto& point : outer_points[index]) {
             point.x = scale_px(static_cast<int>(point.x));
-            point.y = scale_px(static_cast<int>(point.y));
+            point.y = road_y(static_cast<int>(point.y));
         }
         set_native_segment(outer, outer_points[index]);
         lv_obj_set_style_line_color(outer, lv_color_hex(0x566068), LV_PART_MAIN);
@@ -476,7 +477,7 @@ void LvglRoadSceneCanvas::update_road_geometry() noexcept {
             for (int end = 0; end < 2; ++end) {
                 const int y = juniper_dash_y(static_cast<int>(row), end, phase);
                 points[end] = {static_cast<lv_value_precise_t>(px(project_lane_x(false, side != 0, y))),
-                               static_cast<lv_value_precise_t>(px(y))};
+                               static_cast<lv_value_precise_t>(road_y(y))};
             }
             set_native_segment(road_line_slots_[slot], points);
         }
@@ -493,9 +494,9 @@ void LvglRoadSceneCanvas::update_road_geometry() noexcept {
             const auto a = px(project_lane_x(false, right, juniper_top));
             const auto b = px(project_lane_x(false, right, juniper_bottom));
             const lv_area_t strip{bounds.x1 + std::min(a, b) - 6,
-                bounds.y1 + px(juniper_top) - 6,
+                bounds.y1 + road_y(juniper_top) - 6,
                 bounds.x1 + std::max(a, b) + 6,
-                bounds.y1 + px(juniper_bottom) + 6};
+                bounds.y1 + road_y(juniper_bottom) + 6};
             lv_obj_invalidate_area(scenery, &strip);
         }
     }
@@ -517,13 +518,12 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
         const auto main_height = 468;
         const auto footer_height = status_height;
         const auto width = 800;
-        // Place the composition at the top; its former 45-pixel top spacer
-        // now remains below the footer. Geometry inside each region is unchanged.
-        root_ = create_region(*composition, 0, px(main_height), px(width));
+        // Shorten the driving region and raise the footer by the added margin.
+        root_ = create_region(*composition, 0, px(main_height) - additional_bottom_margin, px(width));
         const auto footer_top = 540 - footer_height;
-        status_bar_ = create_region(*composition, px(footer_top), px(footer_height), px(width));
+        status_bar_ = create_region(*composition, px(footer_top) - additional_bottom_margin, px(footer_height), px(width));
         if (root_ == nullptr || status_bar_ == nullptr) return false;
-        status_autopilot_ = lv_image_create(status_bar_);
+        status_autopilot_ = lv_image_create(root_);
         if (status_autopilot_ == nullptr) return false;
         lv_image_set_scale(status_autopilot_, 256);
         hide(status_autopilot_);
@@ -534,9 +534,9 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
     lv_obj_set_style_bg_opa(root_, LV_OPA_TRANSP, LV_PART_MAIN);
     auto* scenery = root_;
     {
-        // Lower the complete road/vehicle group by 36 panel pixels. Keep its
-        // own coordinates unchanged so perspective and vehicle depths agree.
-        scenery = create_region(*root_, px(48), px(driving_height), px(800));
+        // Compress the road projection vertically; sprites retain their aspect
+        // ratio and the road/vehicle positions use the same shorter depth scale.
+        scenery = create_region(*root_, px(48), scenery_height_px, px(800));
         if (scenery == nullptr) return false;
     }
     if (!create_road_scene(
@@ -549,6 +549,7 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
         power_track_ = scaled_box(*status_bar_, 200, 60, 400,
                                  12, speed_rail_marker, 6);
         if (power_track_ == nullptr) return false;
+        align_object(power_track_, LV_ALIGN_CENTER, 0, -px(8));
     }
     power_fill_ = scaled_box(*power_track_, 200, 0, 1, 12, secondary_foreground, 6);
     if (power_fill_ == nullptr) {
@@ -638,7 +639,7 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
     }
     lv_image_set_scale(road_vehicle_, 192);
     lv_image_set_src(road_vehicle_, &vehicle_image(-1, false));
-    align_object(road_vehicle_, LV_ALIGN_CENTER, 0, px(51));
+    align_object(road_vehicle_, LV_ALIGN_CENTER, 0, road_y(51));
     last_animation_tick_ = lv_tick_get();
     road_animation_timer_ = lv_timer_create(
         road_animation_tick,
@@ -732,7 +733,7 @@ void LvglRoadSceneCanvas::draw_text(
     switch (element.role) {
     case application::TextRole::PrimaryValue:
         align_object(&label, LV_ALIGN_TOP_LEFT, px(20),
-                     px(23));
+                     px(23) + speed_group_top_clearance);
         break;
     case application::TextRole::Unit: {
         lv_obj_update_layout(root_);
@@ -756,7 +757,7 @@ void LvglRoadSceneCanvas::draw_text(
         break;
     case application::TextRole::SpeedLimit:
         align_object(speed_limit_sign_, LV_ALIGN_TOP_RIGHT,
-            px(-24), px(32));
+            px(-24), px(32) + speed_group_top_clearance);
         lv_obj_update_layout(root_);
         align_object(&label, LV_ALIGN_TOP_LEFT,
             lv_obj_get_x(speed_limit_sign_) +
@@ -820,6 +821,10 @@ void LvglRoadSceneCanvas::draw_symbol(
     if (footer_icon) autopilot_drawn_ = true;
     if (element.role == application::SymbolRole::Autopilot &&
         element.symbol == application::Symbol::Autopilot) assisted_lane_ = true;
+    if (footer_icon) {
+        show(image);
+        return; // Positioned relative to the final unit label in end_frame().
+    }
 
     std::array<std::int16_t, 2> position{element.horizontal_offset, element.vertical_offset};
     {
@@ -827,8 +832,6 @@ void LvglRoadSceneCanvas::draw_symbol(
             position = {static_cast<std::int16_t>((element.symbol == application::Symbol::LeftArrow ? -1 : 1) *
                            px(100)),
                         static_cast<std::int16_t>(-px(150) - (lv_obj_get_style_height(root_, 0) - px(driving_height)) / 2)};
-        else if (element.role == application::SymbolRole::Autopilot)
-            position = {0, static_cast<std::int16_t>(-px(8))};
         else position[0] = 370;
     }
     align_object(
@@ -852,7 +855,7 @@ void LvglRoadSceneCanvas::draw_edge_gradient(
         LV_ALIGN_CENTER,
         static_cast<std::int16_t>((element.edge == application::DisplayEdge::Left ? -1 : 1) *
                                  px(150)),
-        px(107));
+        road_y(107));
     show(vehicle);
 }
 
@@ -908,6 +911,28 @@ void LvglRoadSceneCanvas::end_frame() {
     const auto* gear = text_slots_[text_slot(application::TextRole::Gear)];
     const bool parked = !lv_obj_has_flag(gear, LV_OBJ_FLAG_HIDDEN) &&
                         std::string_view{lv_label_get_text(gear)} == "P";
+    if (parked) {
+        hide(text_slots_[text_slot(application::TextRole::PrimaryValue)]);
+        hide(text_slots_[text_slot(application::TextRole::Unit)]);
+        hide(power_track_);
+    } else {
+        show(*power_track_);
+    }
+    // Resolve after all feature outputs so changing digit counts and draw
+    // order cannot leave the badge anchored to a previous speed width.
+    auto* speed = text_slots_[text_slot(application::TextRole::PrimaryValue)];
+    auto* unit = text_slots_[text_slot(application::TextRole::Unit)];
+    if (autopilot_drawn_ && !lv_obj_has_flag(speed, LV_OBJ_FLAG_HIDDEN) &&
+        !lv_obj_has_flag(unit, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_update_layout(root_);
+        const auto ink = text_ink_bounds(lv_obj_get_style_text_font(unit, LV_PART_MAIN),
+                                         lv_label_get_text(unit));
+        align_object(status_autopilot_, LV_ALIGN_TOP_LEFT,
+            lv_obj_get_x(unit) + (lv_obj_get_width(unit) - lv_obj_get_width(status_autopilot_)) / 2,
+            lv_obj_get_y(unit) + ink[0] - lv_obj_get_height(status_autopilot_) - 8);
+    } else {
+        hide(status_autopilot_);
+    }
     if (parked)
         for (auto* vehicle : blind_spot_vehicle_slots_) hide(vehicle);
     for (auto* line : road_line_slots_) {
@@ -939,7 +964,7 @@ void LvglRoadSceneCanvas::end_frame() {
     {
         if (parked) align_object(road_vehicle_, LV_ALIGN_BOTTOM_MID, 0,
             (ego_image.header.h + 4) / 8);
-        else align_object(road_vehicle_, LV_ALIGN_CENTER, 0, px(51));
+        else align_object(road_vehicle_, LV_ALIGN_CENTER, 0, road_y(51));
     }
     if (!speed_drawn_this_frame_) {
         road_speed_kmh_ = 0;

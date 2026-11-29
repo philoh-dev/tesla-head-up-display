@@ -1,11 +1,13 @@
 #pragma once
 #include "tesla_headup/adapters/lvgl_dashboard/lvgl_dashboard_canvas.hpp"
 #include "preview_options.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/vertical_optical_warp.hpp"
 #include <SDL.h>
 #include <lvgl.h>
 #include <array>
 #include <cstdint>
 #include <vector>
+#include <memory>
 namespace tesla_headup::simulator {
 class LvglSdlDisplay final {
 public:
@@ -33,6 +35,7 @@ private:
     std::array<std::uint16_t, width * 20> draw_buffer_{};
     std::vector<std::uint16_t> panel_ram_;
     std::vector<std::uint16_t> presented_frame_;
+    std::unique_ptr<platform::VerticalOpticalWarp> optical_warp_;
     bool projection_mirrored_{true};
     bool frame_dirty_{false};
 };

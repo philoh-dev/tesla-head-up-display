@@ -11,6 +11,14 @@ POWERSHELL = shutil.which('pwsh') or shutil.which('powershell')
 
 @unittest.skipUnless(POWERSHELL, 'PowerShell is required for Windows launcher checks')
 class FlashScriptTests(unittest.TestCase):
+    def test_optical_correction_defaults_on_for_both_layouts_with_explicit_disable(self):
+        for layout in ('true_hud', 'road_scene'):
+            default = self.plan('-Layout', layout, '-BuildOnly')
+            self.assertEqual(default.returncode, 0, default.stderr)
+            self.assertIn('-DTESLA_HEADUP_OPTICAL_CORRECTION=ON', default.stdout)
+        disabled = self.plan('-NoOpticalCorrection', '-BuildOnly')
+        self.assertEqual(disabled.returncode, 0, disabled.stderr)
+        self.assertIn('-DTESLA_HEADUP_OPTICAL_CORRECTION=OFF', disabled.stdout)
     def test_demo_plan_uses_waveshare_and_road_scene_without_a_monitor(self):
         result = self.plan('COM6', '-Board', 'waveshare_241_v2', '-Layout', 'road_scene',
                            '-Mode', 'demo', '-NoMonitor')
@@ -52,7 +60,7 @@ class FlashScriptTests(unittest.TestCase):
 
     def test_layouts_and_modes_have_isolated_builds(self):
         for layout in ('true_hud', 'road_scene'):
-            for mode in ('normal', 'demo', 'display_self_test'):
+            for mode in ('normal', 'demo', 'display_self_test', 'optical_calibration'):
                 with self.subTest(layout=layout, mode=mode):
                     result = self.plan('-Layout', layout, '-Mode', mode)
                     self.assertEqual(result.returncode, 0, result.stderr)

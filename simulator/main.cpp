@@ -241,6 +241,8 @@ int main(int argument_count, char** arguments) {
     }
     if (has_argument(argument_count, arguments, "--help")) {
         std::puts("Waveshare 600x450 simulator: --direct-view --preview-road-scene\n"
+                  "--calibration-grid: full-panel optical reference pattern\n"
+                  "--optical-correction: provisional bench profile (validation required)\n"
                   "--screenshot output.bmp --smoke-test --preview-speed 0..400 --preview-speed-limit 1..150\n"
                   "Drag left/right to switch HUDs. Arrows: speed; A/D/H/S: signals; B: blind spot;\n"
                   "C: connection; N: telemetry; P: power; G: gear; Q: Autopilot; M: mirror; Esc: quit.");
@@ -261,6 +263,26 @@ int main(int argument_count, char** arguments) {
     }
     display.set_projection_mirrored(
         !has_argument(argument_count, arguments, "--direct-view"));
+    if (options.calibration_grid) {
+        SDL_SetWindowTitle(session.window, "Optical calibration grid - M: mirror, Esc: quit");
+        display.refresh();
+        if (const auto* path = screenshot_path(argument_count, arguments))
+            return display.save_screenshot(path) ? 0 : 1;
+        if (has_argument(argument_count, arguments, "--smoke-test")) return 0;
+        bool running = true;
+        while (running) {
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) {
+                if (event.type == SDL_QUIT) running = false;
+                if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE) running = false;
+                if (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_m)
+                    display.set_projection_mirrored(!display.projection_mirrored());
+            }
+            display.process();
+            SDL_Delay(10);
+        }
+        return 0;
+    }
     tesla_headup::application::BlindSpotWarnings blind_spot_feature;
     tesla_headup::application::CenteredVehicleSpeed speed_feature;
     tesla_headup::application::TurnSignalIndicators turn_signal_feature;

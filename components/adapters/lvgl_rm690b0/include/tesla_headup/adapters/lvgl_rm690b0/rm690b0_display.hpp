@@ -1,11 +1,13 @@
 #pragma once
 
 #include "tesla_headup/adapters/lvgl_dashboard/lvgl_dashboard_canvas.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/vertical_optical_warp.hpp"
 #include "esp_err.h"
 #include "lvgl.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 namespace tesla_headup::platform {
 
@@ -16,6 +18,7 @@ public:
     static constexpr int logical_height = 450;
 
     [[nodiscard]] esp_err_t initialize() noexcept;
+    [[nodiscard]] esp_err_t set_optical_correction(bool enabled) noexcept;
     void process() noexcept;
     void set_projection_mirrored(bool mirrored) noexcept;
     [[nodiscard]] bool projection_mirrored() const noexcept { return mirrored_; }
@@ -31,6 +34,7 @@ private:
                                     std::size_t size = 0) noexcept;
     [[nodiscard]] esp_err_t reset_panel() noexcept;
     [[nodiscard]] esp_err_t write_pixels(const lv_area_t& area, std::uint8_t* pixels) noexcept;
+    void transmit_area(const lv_area_t& area, std::uint8_t* pixels) noexcept;
     void poll_touch() noexcept;
 
     void* spi_{nullptr};
@@ -44,6 +48,10 @@ private:
     std::uint64_t transferred_bytes_{0};
     lv_display_t* display_{nullptr};
     void* buffer_{nullptr};
+    bool optical_correction_requested_{false};
+    std::uint16_t* optical_frame_{nullptr};
+    std::unique_ptr<VerticalOpticalWarp> optical_warp_;
+    OpticalDirtyRegions optical_dirty_;
     LvglDashboardCanvas canvas_{};
     bool mirrored_{true};
     std::uint8_t brightness_{100};

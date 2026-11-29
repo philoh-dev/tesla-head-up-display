@@ -9,6 +9,7 @@ Both True HUD and Road Scene are available by horizontal swipe.
 | [Hardware](hardware.md) | Board and mechanical stack |
 | [First flash](first-flash-and-recovery.md) | Build, upload and serial recovery |
 | [Display adapter](display-adapter.md) | Shared canvases and RM690B0 transport |
+| [Optical calibration](optical-calibration.md) | Measure reflected-image distortion with a reference grid |
 | [Dashboard](dashboard.md) | Layouts and feature behavior |
 | [Previews](images/README.md) | Current native 600×450 images |
 | [Architecture](architecture.md) | Domain, application and adapters |

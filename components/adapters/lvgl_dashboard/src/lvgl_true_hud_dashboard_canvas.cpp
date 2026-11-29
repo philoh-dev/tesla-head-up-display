@@ -1,4 +1,5 @@
 #include "tesla_headup/adapters/lvgl_dashboard/lvgl_layout_canvas.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/dashboard_geometry.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/speed_font.hpp"
 
@@ -62,7 +63,7 @@ InkBounds ink_bounds(lv_obj_t* label) {
 void footer(lv_obj_t* label, lv_obj_t* root, bool right, int left_offset = 0) {
     lv_obj_update_layout(label);
     const auto ink = ink_bounds(label);
-    const int center_y = lv_obj_get_height(root) - inset - battery_icon_height / 2;
+    const int center_y = lv_obj_get_height(root) - inset - additional_bottom_margin - battery_icon_height / 2;
     lv_obj_set_pos(label, right ? lv_obj_get_width(root) - inset - lv_obj_get_width(label) : inset + left_offset,
                    center_y - (ink.top + ink.bottom) / 2);
 }
@@ -244,6 +245,13 @@ void LvglTrueHudCanvas::end_frame() {
     for (std::size_t index = 0; index < text_slots_.size(); ++index)
         if (!text_drawn_[index]) hide(text_slots_[index]);
     if (!text_drawn_[slot(application::TextRole::SpeedLimit)]) hide(speed_limit_sign_);
+    const auto* gear = text_slots_[slot(application::TextRole::Gear)];
+    const bool parked = !lv_obj_has_flag(gear, LV_OBJ_FLAG_HIDDEN) &&
+                        std::string_view{lv_label_get_text(gear)} == "P";
+    if (parked) {
+        hide(text_slots_[slot(application::TextRole::PrimaryValue)]);
+        hide(text_slots_[slot(application::TextRole::Unit)]);
+    }
     if (!battery_drawn_) { hide(battery_label_); hide(battery_group_); }
     const auto border = lv_color_hex(autopilot_active_ ? 0x0071FF : 0xE02020);
     if (!lv_color_eq(lv_obj_get_style_border_color(speed_limit_sign_, 0), border))
@@ -268,7 +276,7 @@ void LvglTrueHudCanvas::end_frame() {
     // A fixed digit envelope keeps the baseline stable as the value changes.
     const auto speed_ink = ink_bounds(lv_obj_get_style_text_font(speed, LV_PART_MAIN),
                                       "0123456789");
-    constexpr int speed_top = 150;
+    constexpr int speed_top = 150 + speed_group_top_clearance;
     const int speed_y = speed_top - speed_ink.top;
     const bool has_speed = !lv_obj_has_flag(speed, LV_OBJ_FLAG_HIDDEN);
     const bool has_unit = !lv_obj_has_flag(unit, LV_OBJ_FLAG_HIDDEN);
@@ -301,7 +309,7 @@ void LvglTrueHudCanvas::end_frame() {
         sign_y + (limit_diameter - limit_ink.top - limit_ink.bottom) / 2);
     footer(battery_label_, root_, false, 58);
     lv_obj_set_pos(battery_group_, inset,
-        lv_obj_get_height(root_) - inset - battery_icon_height);
+        lv_obj_get_height(root_) - inset - additional_bottom_margin - battery_icon_height);
     footer(text_slots_[2], root_, true);
     footer(text_slots_[3], root_, true);
     // A connection warning takes precedence regardless of feature draw order.
@@ -316,11 +324,11 @@ void LvglTrueHudCanvas::end_frame() {
                               ? lv_obj_get_width(root_) - inset
                               : lv_obj_get_x(right_label)) - 16;
     const int half = std::max(0, (bar_right - bar_left) / 2);
-    const int bar_y = lv_obj_get_height(root_) - inset -
+    const int bar_y = lv_obj_get_height(root_) - inset - additional_bottom_margin -
                       battery_icon_height / 2 - power_bar_height / 2;
     lv_obj_set_pos(power_track_, bar_left, bar_y);
     lv_obj_set_width(power_track_, half * 2);
-    if (half < 8) hide(power_track_);
+    if (parked || half < 8) hide(power_track_);
     else show(power_track_);
     const int fill = (half * std::abs(static_cast<int>(power_permille_)) + 500) / 1000;
     if (fill == 0 || half < 8) hide(power_fill_);

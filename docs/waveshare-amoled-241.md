@@ -4,9 +4,9 @@ The Waveshare ESP32-S3-Touch-AMOLED-2.41 adapter drives the RM690B0 over 40 MHz
 QSPI at 600×450 in landscape. It shares the True HUD canvas, telemetry and DashKit
 BLE client with both dashboard layouts. Both True HUD and Road Scene are included;
 swipe left or right with one finger to switch when you release it. The current
-telemetry remains available across switches. Road Scene keeps the driving
-region's original proportions. Its composition starts at the top, placing the
-45-pixel spacer below the footer instead of above the HUD.
+telemetry remains available across switches. Both layouts add 50 pixels of
+bottom clearance. Road Scene's composition starts at the top, with its road
+projection shortened to 256 pixels and a 95-pixel gap below the footer.
 Its Juniper Stealth Grey composition reuses the approved Rive-dashboard artwork,
 with fading perspective lanes, occupied outer boundaries and a footer power bar.
 The live Rive reference photo guides the long, feathered dash treatment.
@@ -110,7 +110,12 @@ The supplied mechanical target is the bare 61.6×44.7×11.5 mm board, a bottom
 90° USB-C plug with 4.5 mm clearance, an 85 mm optical throw, approximately
 28.95° display tilt, and a 34 mm combiner pedestal. These dimensions describe
 the intended housing fit and require assembly validation with the purchased
-board, cable and combiner. The firmware does not apply an optical warp.
+board, cable and combiner. Both HUD layouts enable the single-view optical
+correction visually confirmed with the bench calibration grid. Final vehicle
+mounting and other viewing positions still require validation. Use
+`-NoOpticalCorrection` when flashing to disable it.
+The dedicated [optical calibration mode](optical-calibration.md) provides a
+full-panel reference grid for measuring distortion at a fixed viewing position.
 
 Rendering and physical touch swipes have been exercised on the V2 board.
 BLE coexistence, luminance and installed optics still require hardware validation.

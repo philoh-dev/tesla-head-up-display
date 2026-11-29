@@ -1,5 +1,6 @@
 #include "sdkconfig.h"
 #include "tesla_headup/adapters/lvgl_rm690b0/rm690b0_display.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/optical_calibration.hpp"
 #include "tesla_headup/adapters/esp_nvs_settings/esp_nvs_settings_store.hpp"
 #include "tesla_headup/application/hud_runtime/display_self_test_source.hpp"
 #include "tesla_headup/application/hud_runtime/dashpilot_demo_source.hpp"
@@ -134,6 +135,23 @@ void initialize_nvs() {
 
 extern "C" void app_main() {
     ESP_LOGI(tag, "Tesla Head-Up Display starting");
+#ifdef TESLA_HEADUP_OPTICAL_CALIBRATION
+    // A manual diagnostic mode only; normal/demo boots have no grid or delay.
+    static tesla_headup::platform::Rm690b0Display calibration_display;
+#ifdef TESLA_HEADUP_OPTICAL_CORRECTION
+    ESP_ERROR_CHECK(calibration_display.set_optical_correction(true));
+#endif
+    calibration_display.set_projection_mirrored(true);
+    ESP_ERROR_CHECK(calibration_display.set_brightness_percent(100));
+    ESP_ERROR_CHECK(calibration_display.initialize());
+    ESP_ERROR_CHECK(tesla_headup::platform::create_optical_calibration_grid(
+        *lv_display_get_default()) != nullptr ? ESP_OK : ESP_ERR_NO_MEM);
+    ESP_LOGW(tag, "Optical calibration grid active; BLE and touch switching are disabled");
+    while (true) {
+        (void)lv_timer_handler();
+        vTaskDelay(pdMS_TO_TICKS(event_loop_period));
+    }
+#endif
     initialize_nvs();
 
     static tesla_headup::platform::EspNvsSettingsStore settings_store;
@@ -196,6 +214,9 @@ extern "C" void app_main() {
 #endif
 
 static tesla_headup::platform::Rm690b0Display display;
+#ifdef TESLA_HEADUP_OPTICAL_CORRECTION
+    ESP_ERROR_CHECK(display.set_optical_correction(true));
+#endif
 #if CONFIG_TESLA_HEADUP_DISPLAY_SELF_TEST
     display.set_projection_mirrored(self_test_projection_mirrored);
     ESP_ERROR_CHECK(

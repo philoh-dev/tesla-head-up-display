@@ -4,6 +4,8 @@ set(DASHBOARD_SOURCES
     "src/lvgl_true_hud_dashboard_canvas.cpp"
     "src/lvgl_road_scene_dashboard_canvas.cpp"
     "src/prepared_image_storage.cpp"
+    "src/optical_calibration.cpp"
+    "src/vertical_optical_warp.cpp"
     "assets/indicator_images.cpp"
     "assets/true_hud_indicator_images.cpp"
     "assets/road_scene_images.cpp"

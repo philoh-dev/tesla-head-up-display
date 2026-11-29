@@ -4,8 +4,11 @@
 #include "tesla_headup/application/dashboard/centered_vehicle_speed.hpp"
 #include "tesla_headup/application/dashboard/speed_limit_indicator.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/lvgl_pixel_orbit.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/speed_font.hpp"
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <filesystem>
 #include <initializer_list>
@@ -32,7 +35,7 @@ public:
         CHECK(renderer_);
         display = std::make_unique<LvglSdlDisplay>(*renderer_, options);
         CHECK_EQ(display->ready(), expect_ready);
-        if (expect_ready && !options.preview_road_scene)
+        if (expect_ready && !options.preview_road_scene && !options.calibration_grid)
             (void)display->canvas().select_layout(tesla_headup::platform::DashboardLayout::TrueHud);
         lv_tick_set_cb([]() -> std::uint32_t { return 0; });
         display->set_projection_mirrored(false);
@@ -214,7 +217,7 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
     CHECK(red_sign > 500);
     unsigned lane_dashes = 0;
     bool previous_blue_row = false;
-    for (int y = 95; y < 339; ++y) {
+    for (int y = 80; y < 290; ++y) {
         bool blue_row = false;
         for (int x = 225; x < 278; ++x) {
             const auto pixel = positive[y * 600 + x];
@@ -227,25 +230,31 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
         previous_blue_row = blue_row;
     }
     CHECK_EQ(lane_dashes, 4U); // Live Rive photo: four longer feathered markings.
-    CHECK_EQ(positive[401 * 600 + 260], lv_color_to_u16(lv_color_hex(0xB8C1C5)));
+    CHECK_EQ(positive[322 * 600 + 260], lv_color_to_u16(lv_color_hex(0xB8C1C5)));
     unsigned bar_width = 0;
-    for (int x = 0; x < 600; ++x)
-        if (positive[400 * 600 + x] != 0) ++bar_width;
+    for (int x = 150; x < 450; ++x)
+        if (positive[322 * 600 + x] != 0) ++bar_width;
     CHECK_EQ(bar_width, 300U);
     unsigned bar_height = 0;
-    for (int y = 390; y < 405; ++y)
+    for (int y = 310; y < 335; ++y)
         if (positive[y * 600 + 200] == lv_color_to_u16(lv_color_hex(0x2B3236))) ++bar_height;
     CHECK_EQ(bar_height, 9U);
-    CHECK(std::all_of(positive.begin() + 405 * 600, positive.end(),
-        [](auto pixel) { return pixel == 0; })); // Former top spacer is now below the footer.
+    CHECK(std::all_of(positive.begin() + 335 * 600, positive.end(),
+        [](auto pixel) { return pixel == 0; })); // Original 45px spacer plus 50px extra clearance.
     const auto regen = render(-500, "D");
-    CHECK_EQ(regen[401 * 600 + 340], lv_color_to_u16(lv_color_hex(0x5CBD68)));
-    CHECK_EQ(regen[401 * 600 + 260], lv_color_to_u16(lv_color_hex(0x2B3236)));
+    CHECK_EQ(regen[322 * 600 + 340], lv_color_to_u16(lv_color_hex(0x5CBD68)));
+    CHECK_EQ(regen[322 * 600 + 260], lv_color_to_u16(lv_color_hex(0x2B3236)));
     clock = 100;
     fixture.display->process();
     fixture.display->refresh();
     CHECK(fixture.pixels() != regen); // Moving lanes retain the current speed.
-    const auto parked = render(0, "P");
+    const auto parked = render(-500, "P"); // Park suppresses even a nonzero stale power value.
+    for (int y = 318; y < 327; ++y)
+        for (int x = 150; x < 450; ++x)
+            CHECK_EQ(parked[y * 600 + x], 0);
+    for (int y = 30; y < 140; ++y)
+        for (int x = 15; x < 200; ++x)
+            CHECK_EQ(parked[y * 600 + x], 0);
     clock = 300;
     fixture.display->process();
     fixture.display->refresh();
@@ -255,6 +264,14 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
     for (int y = 0; y < 450; ++y)
         for (int x = 0; x < 600; ++x)
             CHECK_EQ(mirrored[y * 600 + x], parked[y * 600 + 599 - x]);
+    fixture.display->set_projection_mirrored(false);
+    const auto reversing = render(-500, "R");
+    CHECK_EQ(reversing[322 * 600 + 340], lv_color_to_u16(lv_color_hex(0x5CBD68)));
+    bool speed_visible = false;
+    for (int y = 30; y < 140; ++y)
+        for (int x = 15; x < 200; ++x)
+            speed_visible = speed_visible || reversing[y * 600 + x] != 0;
+    CHECK(speed_visible);
 }
 
 TEST_CASE("Road Scene reversing moves lane markings back by the travelled distance") {
@@ -287,10 +304,39 @@ TEST_CASE("Road Scene reversing moves lane markings back by the travelled distan
     // Road pixels return to their initial phase; the footer now says R.
     // Exclude the scaled car: clipped alpha blending can round its edge pixels
     // differently between a full initial frame and a narrow lane repaint.
-    for (int y = 0; y < 351; ++y)
+    for (int y = 0; y < 301; ++y)
         for (int x = 0; x < 600; ++x)
-            if (!(x >= 267 && x <= 333 && y >= 187 && y <= 268))
+            if (!(x >= 267 && x <= 333 && y >= 155 && y <= 237))
                 CHECK_EQ(start[y * 600 + x], reversed[y * 600 + x]);
+}
+
+TEST_CASE("Road Scene centers Autopilot above the speed unit as digit widths change") {
+    using namespace tesla_headup;
+    Fixture fixture;
+    CHECK(fixture.display->canvas().select_layout(platform::DashboardLayout::RoadScene));
+    for (const auto speed : {"0", "75", "130", "400"}) {
+        draw(*fixture.display, speed);
+        const auto find = [&](auto&& self, lv_obj_t* object, bool badge) -> lv_obj_t* {
+            if (badge && lv_obj_check_type(object, &lv_image_class) &&
+                lv_image_get_src(object) == &platform::assets::autopilot_road_scene_image)
+                return object;
+            if (!badge && lv_obj_check_type(object, &lv_label_class) &&
+                std::string_view{lv_label_get_text(object)} == "km/h")
+                return object;
+            for (unsigned i = 0; i < lv_obj_get_child_count(object); ++i)
+                if (auto* found = self(self, lv_obj_get_child(object, i), badge)) return found;
+            return nullptr;
+        };
+        auto* screen = lv_display_get_screen_active(lv_display_get_default());
+        auto* value = find(find, screen, false);
+        auto* badge = find(find, screen, true);
+        CHECK(value && badge);
+        CHECK_EQ(lv_obj_get_parent(value), lv_obj_get_parent(badge));
+        CHECK(std::abs(2 * lv_obj_get_x(value) + lv_obj_get_width(value) -
+                       2 * lv_obj_get_x(badge) - lv_obj_get_width(badge)) <= 1);
+        CHECK(lv_obj_get_y(badge) >= 18);
+        CHECK(lv_obj_get_y(badge) + lv_obj_get_height(badge) < lv_obj_get_y(value));
+    }
 }
 
 TEST_CASE("Waveshare road motion flushes lane regions instead of the whole panel") {
@@ -329,6 +375,82 @@ TEST_CASE("Waveshare road motion flushes lane regions instead of the whole panel
     canvas.end_frame();
     fixture.display->refresh();
     CHECK(stats.bytes > 0); // Missing outputs must still clear the previous visible state.
+}
+
+TEST_CASE("Moving road dashes reveal a fixed lane silhouette at every phase") {
+    using namespace tesla_headup;
+    Fixture fixture;
+    CHECK(fixture.display->canvas().select_layout(platform::DashboardLayout::RoadScene));
+    static std::uint32_t clock = 0;
+    clock = 0;
+    lv_tick_set_cb([] { return clock; });
+    draw(*fixture.display, "130");
+    std::array<std::vector<std::uint16_t>, 450> opaque_rows;
+    unsigned comparisons = 0;
+    for (unsigned time = 0; time < 600; time += 20) {
+        clock = time;
+        fixture.display->process();
+        fixture.display->refresh();
+        const auto pixels = fixture.pixels();
+        for (int y = 140; y < 256; ++y) {
+            if (y >= 150 && y < 240) continue; // Exclude the ego sprite.
+            const auto first = pixels.begin() + y * 600 + 225;
+            const auto last = first + 53;
+            // Full-opacity rows have identical color and must have identical
+            // geometry; feathered dash endpoints intentionally change alpha.
+            if (*std::max_element(first, last) != 0x039F) continue;
+            if (opaque_rows[y].empty()) opaque_rows[y].assign(first, last);
+            else {
+                CHECK(std::equal(first, last, opaque_rows[y].begin()));
+                ++comparisons;
+            }
+        }
+    }
+    CHECK(comparisons > 50);
+}
+
+TEST_CASE("Both HUDs orbit every four minutes with black edges through optical correction") {
+    using namespace tesla_headup;
+    constexpr std::array<std::array<int, 2>, 8> positions{{
+        {1,1}, {0,2}, {-1,1}, {-2,0}, {-1,-1}, {0,-2}, {1,-1}, {2,0}}};
+    for (const bool road : {false, true}) for (const bool corrected : {false, true}) {
+        PreviewOptions options;
+        options.preview_road_scene = road;
+        options.optical_correction = corrected;
+        Fixture fixture{options};
+        static std::uint32_t clock = 0;
+        clock = 0;
+        lv_tick_set_cb([] { return clock; });
+        // Recreate the layout under the deterministic clock. SDL's real tick
+        // was in use when the fixture first created its timers.
+        CHECK(fixture.display->canvas().select_layout(road ? platform::DashboardLayout::TrueHud
+                                                           : platform::DashboardLayout::RoadScene));
+        CHECK(fixture.display->canvas().select_layout(road ? platform::DashboardLayout::RoadScene
+                                                           : platform::DashboardLayout::TrueHud));
+        draw(*fixture.display, "0"); // Stationary scene isolates the orbit timer.
+        auto* content = lv_obj_get_child(lv_display_get_screen_active(lv_display_get_default()), 0);
+        CHECK_EQ(lv_obj_get_x(content), 0);
+        CHECK_EQ(lv_obj_get_y(content), 0);
+        clock = platform::LvglPixelOrbit::interval_ms - 1;
+        fixture.display->process();
+        CHECK_EQ(lv_obj_get_x(content), 0);
+        CHECK_EQ(lv_obj_get_y(content), 0);
+        auto previous = fixture.pixels();
+        for (unsigned step = 0; step < 16; ++step) {
+            clock = (step + 1) * platform::LvglPixelOrbit::interval_ms;
+            fixture.display->process();
+            fixture.display->refresh();
+            CHECK_EQ(lv_obj_get_x(content), positions[step % 8][0]);
+            CHECK_EQ(lv_obj_get_y(content), positions[step % 8][1]);
+            const auto pixels = fixture.pixels();
+            CHECK(pixels != previous);
+            for (int y = 0; y < 450; ++y) {
+                CHECK_EQ(pixels[y * 600], 0);
+                CHECK_EQ(pixels[y * 600 + 599], 0);
+            }
+            previous = pixels;
+        }
+    }
 }
 
 TEST_CASE("Both HUDs retain unchanged complete telemetry and clear missing outputs") {
@@ -395,6 +517,43 @@ TEST_CASE("Both HUD backgrounds use exact RGB565 zero in direct and mirrored out
                         CHECK_EQ(pixels[y * 600 + x], 0U);
         }
     }
+}
+
+TEST_CASE("Optical calibration grid covers the full panel and mirrors at the output boundary") {
+    const auto options = parse({"simulator", "--calibration-grid"});
+    CHECK(options.calibration_grid);
+    Fixture fixture{options};
+    fixture.display->refresh();
+    const auto direct = fixture.pixels();
+    CHECK_EQ(direct[0], 0U);
+    CHECK_EQ(direct[5 * 600 + 5], 0xFFFFU);
+    CHECK_EQ(direct[444 * 600 + 594], 0xFFFFU);
+    for (int row = 0; row < 6; ++row)
+        for (int column = 0; column < 8; ++column)
+            CHECK_EQ(direct[(25 + 80 * row) * 600 + 20 + 80 * column],
+                     lv_color_to_u16(lv_color_hex(0x00FF80)));
+    CHECK_EQ(direct[225 * 600 + 300], lv_color_to_u16(lv_color_hex(0x00CFFF)));
+    fixture.display->set_projection_mirrored(true);
+    const auto mirrored = fixture.pixels();
+    for (int y = 0; y < 450; ++y)
+        for (int x = 0; x < 600; ++x)
+            CHECK_EQ(mirrored[y * 600 + x], direct[y * 600 + 599 - x]);
+}
+
+TEST_CASE("Corrected optical grid is opt-in and mirrored only after remapping") {
+    PreviewOptions options;
+    options.calibration_grid = true;
+    options.optical_correction = true;
+    Fixture fixture{options};
+    fixture.display->refresh();
+    const auto direct = fixture.pixels();
+    fixture.display->set_projection_mirrored(true);
+    const auto mirrored = fixture.pixels();
+    for (int y = 0; y < 450; ++y)
+        for (int x = 0; x < 600; ++x)
+            CHECK_EQ(mirrored[y*600+x],direct[y*600+599-x]);
+    CHECK(!parse({"simulator"}).optical_correction);
+    CHECK(parse({"simulator","--optical-correction"}).optical_correction);
 }
 
 TEST_CASE("simulator preview speeds preserve defaults and reject malformed or out of range input") {

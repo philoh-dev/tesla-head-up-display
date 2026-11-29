@@ -64,6 +64,10 @@ jobs:
       matrix:
         layout: [true_hud, road_scene]
         mode: [normal, demo, display_self_test]
+        include:
+          - layout: true_hud
+            mode: optical_calibration
+            optical_correction: "ON"
 
     steps:
       - name: Check out repository
@@ -81,6 +85,7 @@ jobs:
             -DTESLA_HEADUP_BOARD_PROFILE=waveshare_241_v2
             -DTESLA_HEADUP_DASHBOARD_LAYOUT=${{ matrix.layout }}
             -DTESLA_HEADUP_FIRMWARE_MODE=${{ matrix.mode }}
+            -DTESLA_HEADUP_OPTICAL_CORRECTION=${{ matrix.optical_correction || 'ON' }}
             build
 
       - name: Enforce firmware size budget
@@ -110,6 +115,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes libsdl2-dev
           python3 -m pip install --requirement scripts/requirements-assets.txt
+          python3 -m pip install --requirement scripts/requirements-optics.txt
+
+      - name: Check measured optical profile
+        run: python3 -m unittest scripts.tests.test_optical_profile -v
 
       - name: Check generated RGB565A8 assets
         run: ./scripts/generate_indicator_images.py --check
