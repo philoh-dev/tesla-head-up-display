@@ -2,6 +2,7 @@
 #include "tesla_headup/adapters/lvgl_dashboard/dashboard_geometry.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/speed_font.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/speed_limit_sign.hpp"
 #include "src/draw/lv_draw_private.h"
 
 #include <algorithm>
@@ -242,7 +243,7 @@ const lv_image_dsc_t& vehicle_image(int side, bool red, bool parked = false) {
 }
 
 const lv_font_t* value_font(bool limit) {
-    return limit ? &tesla_headup_inter_semibold_30 : &tesla_headup_inter_regular_83;
+    return limit ? &tesla_headup_inter_semibold_26 : &tesla_headup_inter_regular_83;
 }
 const lv_font_t* footer_font() { return &tesla_headup_inter_medium_18; }
 // Use painted glyph bounds rather than the font's invisible line padding.
@@ -599,6 +600,8 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
         speed_limit_sign_, px(10), LV_PART_MAIN);
     hide(speed_limit_sign_);
 
+    initialize_speed_limit_sign(*speed_limit_sign_);
+
     for (std::size_t index = 0; index < text_slots_.size(); ++index) {
         auto*& text = text_slots_[index];
         auto* parent = (index == 2 || index == 3) ? status_bar_ : root_;
@@ -756,6 +759,7 @@ void LvglRoadSceneCanvas::draw_text(
         align_object(&label, LV_ALIGN_RIGHT_MID, px(-24), -px(8));
         break;
     case application::TextRole::SpeedLimit:
+        set_speed_limit_sign_unrestricted(*speed_limit_sign_, element.unrestricted_speed_limit, px(10));
         align_object(speed_limit_sign_, LV_ALIGN_TOP_RIGHT,
             px(-24), px(32) + speed_group_top_clearance);
         lv_obj_update_layout(root_);

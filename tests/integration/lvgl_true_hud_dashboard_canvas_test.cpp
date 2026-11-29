@@ -83,8 +83,8 @@ TEST_CASE("Waveshare True HUD fits the 600x450 panel through startup and speed c
         auto* sign = lv_obj_get_child(session.root(), 0);
         CHECK_EQ(lv_obj_get_width(sign), 72);
         CHECK_EQ(lv_obj_get_height(sign), 72);
-        CHECK(lv_obj_get_y(sign) >= 170);
-        CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 250);
+        CHECK(lv_obj_get_y(sign) >= 37);
+        CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 117);
         CHECK(lv_obj_get_y(session.label(3)) > 300);
         CHECK(lv_obj_get_y(session.label(3)) < 350);
         CHECK(lv_obj_get_y(session.power_track()) > 300);
@@ -115,7 +115,8 @@ TEST_CASE("True HUD centers speed-limit digits and keeps the sign above either s
     Session session;
     // Check the very first telemetry frame as well as subsequent updates.
     for (const auto unit : {"km/h", "mph"}) {
-        for (const auto speed : {"0", "88", "135", "400"}) {
+        for (const auto speed : {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+                                 "10", "11", "19", "88", "99", "100", "111", "135", "400"}) {
             for (const auto limit : {"5", "50", "130", "150"}) {
                 session.canvas.begin_frame();
                 session.canvas.draw_text({.text=speed, .role=application::TextRole::PrimaryValue});
@@ -128,6 +129,7 @@ TEST_CASE("True HUD centers speed-limit digits and keeps the sign above either s
                 lv_refr_now(session.display);
                 auto* sign = lv_obj_get_child(session.root(), 0);
                 const int x = lv_obj_get_x(sign), y = lv_obj_get_y(sign);
+                CHECK_EQ(y, 37);
                 const int diameter = lv_obj_get_width(sign);
                 auto* unit_label = session.label(1);
                 CHECK(std::abs((2 * x + diameter) -
@@ -143,7 +145,8 @@ TEST_CASE("True HUD centers speed-limit digits and keeps the sign above either s
                             first_speed_row = std::min(first_speed_row, py);
                     }
                 }
-                CHECK(std::abs(y - first_speed_row) <= 1);
+                CHECK(first_speed_row >= y);
+                CHECK(first_speed_row < y + 12); // Natural glyph overshoot stays inside the fixed envelope.
 
                 // Inspect painted black digit pixels inside the white disc,
                 // independent of the font metrics used to place the label.

@@ -2,6 +2,7 @@
 #include "tesla_headup/adapters/lvgl_dashboard/dashboard_geometry.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/speed_font.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/speed_limit_sign.hpp"
 
 #include <algorithm>
 #include <array>
@@ -108,7 +109,8 @@ bool LvglTrueHudCanvas::initialize(lv_display_t& display) noexcept {
     lv_obj_set_style_bg_color(speed_limit_sign_, lv_color_white(), 0);
     lv_obj_set_style_bg_opa(speed_limit_sign_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(speed_limit_sign_, lv_color_hex(0xE02020), 0);
-    lv_obj_set_style_border_width(speed_limit_sign_, 5, 0);
+    lv_obj_set_style_border_width(speed_limit_sign_, 8, 0);
+    initialize_speed_limit_sign(*speed_limit_sign_);
     for (auto*& label : text_slots_) {
         label = lv_label_create(root_);
         hide(label);
@@ -176,7 +178,8 @@ void LvglTrueHudCanvas::draw_text(const application::TextElement& element) {
     case application::TextRole::Unit: color = secondary; break;
     case application::TextRole::Gear: break;
     case application::TextRole::SpeedLimit:
-        font = &tesla_headup_inter_medium_24;
+        set_speed_limit_sign_unrestricted(*speed_limit_sign_, element.unrestricted_speed_limit, 8);
+        font = &tesla_headup_inter_semibold_26;
         color = 0x000000;
         show(speed_limit_sign_);
         break;
@@ -253,7 +256,8 @@ void LvglTrueHudCanvas::end_frame() {
         hide(text_slots_[slot(application::TextRole::Unit)]);
     }
     if (!battery_drawn_) { hide(battery_label_); hide(battery_group_); }
-    const auto border = lv_color_hex(autopilot_active_ ? 0x0071FF : 0xE02020);
+    const auto border = lv_color_hex(lv_obj_has_state(speed_limit_sign_, LV_STATE_USER_1)
+        ? 0x202020 : autopilot_active_ ? 0x0071FF : 0xE02020);
     if (!lv_color_eq(lv_obj_get_style_border_color(speed_limit_sign_, 0), border))
         lv_obj_set_style_border_color(speed_limit_sign_, border, 0);
     for (std::size_t side = 0; side < 2; ++side) {
@@ -276,7 +280,8 @@ void LvglTrueHudCanvas::end_frame() {
     // A fixed digit envelope keeps the baseline stable as the value changes.
     const auto speed_ink = ink_bounds(lv_obj_get_style_text_font(speed, LV_PART_MAIN),
                                       "0123456789");
-    constexpr int speed_top = 150 + speed_group_top_clearance;
+    // Top-align the group with the safe panel inset, including orbit clearance.
+    constexpr int speed_top = inset;
     const int speed_y = speed_top - speed_ink.top;
     const bool has_speed = !lv_obj_has_flag(speed, LV_OBJ_FLAG_HIDDEN);
     const bool has_unit = !lv_obj_has_flag(unit, LV_OBJ_FLAG_HIDDEN);
@@ -295,8 +300,9 @@ void LvglTrueHudCanvas::end_frame() {
     const int sign_x = has_unit
         ? unit_x + (unit_ink.left + unit_ink.right - limit_diameter) / 2
         : lv_obj_get_width(root_) - inset - limit_diameter;
-    // Match the current digits' painted top, rather than the font's line box.
-    const int sign_y = has_speed ? speed_y + ink_bounds(speed).top : speed_top;
+    // Anchor to the fixed digit envelope, not the current glyphs: individual
+    // digits have different painted tops and must not move the sign.
+    constexpr int sign_y = speed_top;
     if (lv_obj_get_style_align(speed_limit_sign_, 0) != LV_ALIGN_TOP_LEFT)
         lv_obj_set_align(speed_limit_sign_, LV_ALIGN_TOP_LEFT);
     lv_obj_set_pos(speed_limit_sign_, sign_x, sign_y);

@@ -21,6 +21,7 @@ public:
     void draw_text(const tesla_headup::application::TextElement& element) override {
         texts.emplace_back(element.text);
         last_role = element.role;
+        unrestricted = element.unrestricted_speed_limit;
     }
     void draw_symbol(const tesla_headup::application::SymbolElement&) override {}
     void draw_edge_gradient(
@@ -28,6 +29,7 @@ public:
     void end_frame() override {}
 
     std::vector<std::string> texts;
+    bool unrestricted{false};
     tesla_headup::application::TextRole last_role{
         tesla_headup::application::TextRole::PrimaryValue};
 };
@@ -83,16 +85,41 @@ TEST_CASE("unavailable and stale speed limits hide the sign") {
     CHECK(!dashboard.is_enabled(tesla_headup::application::FeatureId::SpeedLimit));
 
     CHECK_EQ(
-        ingestor.ingest(das_status_packet(31), 1520ms)
+        ingestor.ingest(das_status_packet(0), 1520ms)
             .unavailable_speed_limit_frames,
         1U);
     CHECK(!presenter.refresh(1520ms));
 
     CHECK(ingestor.ingest(das_status_packet(10), 1560ms).accepted_packet());
     CHECK(presenter.refresh(1560ms));
-    CHECK(ingestor.ingest(das_status_packet(31), 1600ms).accepted_packet());
+    CHECK(ingestor.ingest(das_status_packet(0), 1600ms).accepted_packet());
     CHECK(presenter.refresh(1600ms));
     CHECK(!dashboard.is_enabled(tesla_headup::application::FeatureId::SpeedLimit));
+}
+
+TEST_CASE("no-limit state stays distinct from unknown and expires with normal telemetry freshness") {
+    RecordingCanvas canvas;
+    tesla_headup::application::TelemetryStore telemetry;
+    tesla_headup::application::SpeedLimitIndicator feature;
+    tesla_headup::application::Dashboard dashboard{canvas};
+    CHECK(dashboard.add_feature(feature, false));
+    tesla_headup::application::DashboardRenderScheduler scheduler{dashboard};
+    tesla_headup::application::SpeedLimitPresenter presenter{telemetry, feature, dashboard, scheduler};
+    tesla_headup::dashkit::DashKitTelemetryIngestor ingestor{telemetry};
+    CHECK_EQ(ingestor.ingest(das_status_packet(31), 0ms).decoded_speed_limit_frames, 1U);
+    CHECK(presenter.refresh(0ms));
+    CHECK(scheduler.tick(0ms));
+    CHECK(feature.speed_limit().is_unrestricted());
+    CHECK(canvas.unrestricted);
+    CHECK_EQ(canvas.texts.front(), "");
+    CHECK(presenter.refresh(1501ms));
+    CHECK(scheduler.tick(1501ms));
+    CHECK(canvas.texts.empty());
+    CHECK(ingestor.ingest(das_status_packet(26), 1600ms).accepted_packet());
+    CHECK(presenter.refresh(1600ms));
+    CHECK(scheduler.tick(1600ms));
+    CHECK(!canvas.unrestricted);
+    CHECK_EQ(canvas.texts.front(), "130");
 }
 
 TEST_CASE("speed-limit sign remains stable across 500ms CAN cycles with jitter") {
@@ -135,6 +162,7 @@ TEST_CASE("speed-limit sign remains stable across 500ms CAN cycles with jitter")
 TEST_CASE("speed limit domain rejects zero and values above signal range") {
     CHECK(!tesla_headup::domain::SpeedLimit::from_display_value(0).has_value());
     CHECK(!tesla_headup::domain::SpeedLimit::from_display_value(151).has_value());
+    CHECK(!tesla_headup::domain::SpeedLimit::from_display_value(155).has_value());
     CHECK_EQ(
         tesla_headup::domain::SpeedLimit::from_display_value(150)->display_value(),
         150U);

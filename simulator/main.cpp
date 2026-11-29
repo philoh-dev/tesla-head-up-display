@@ -244,6 +244,7 @@ int main(int argument_count, char** arguments) {
                   "--calibration-grid: full-panel optical reference pattern\n"
                   "--optical-correction: provisional bench profile (validation required)\n"
                   "--screenshot output.bmp --smoke-test --preview-speed 0..400 --preview-speed-limit 1..150\n"
+                  "--preview-no-speed-limit: show the no-limit sign instead of a number\n"
                   "Drag left/right to switch HUDs. Arrows: speed; A/D/H/S: signals; B: blind spot;\n"
                   "C: connection; N: telemetry; P: power; G: gear; Q: Autopilot; M: mirror; Esc: quit.");
         return 0;
@@ -354,8 +355,10 @@ int main(int argument_count, char** arguments) {
         power_feature.set_power(tesla_headup::domain::PowerFlow::from_battery(
             {40000, simulated_current_deciamps}, {32000, 8000}));
         speed = options.preview_speed;
-        speed_limit = *tesla_headup::domain::SpeedLimit::from_display_value(
-            static_cast<std::uint16_t>(options.preview_speed_limit));
+        speed_limit = options.preview_no_speed_limit
+            ? tesla_headup::domain::SpeedLimit::unrestricted()
+            : *tesla_headup::domain::SpeedLimit::from_display_value(
+                static_cast<std::uint16_t>(options.preview_speed_limit));
         signals = tesla_headup::domain::TurnSignals::hazard();
         if (has_argument(
                 argument_count,

@@ -4,7 +4,13 @@ The current previews below are direct-view native 600×450 simulator output,
 using synthetic telemetry rather than live vehicle data.
 
 - [True HUD](waveshare-true-hud.png)
+- [True HUD with speed limit 80](waveshare-true-hud-limit-80.png)
+- [True HUD with speed limit 130](waveshare-true-hud-limit-130.png)
 - [Road Scene](waveshare-road-scene.png)
+- [Road Scene with speed limit 80](waveshare-road-scene-limit-80.png)
+- [Road Scene with speed limit 130](waveshare-road-scene-limit-130.png)
+- [Road Scene with no speed limit](waveshare-road-scene-unrestricted.png)
+- [True HUD with no speed limit](waveshare-true-hud-unrestricted.png)
 - [Occupied outer boundaries](waveshare-road-scene-boundaries.png)
 - [Park](waveshare-road-scene-park.png)
 - [Optical calibration reference](waveshare-optical-calibration.png)

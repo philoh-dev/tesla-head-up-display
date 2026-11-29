@@ -6,6 +6,9 @@
 #include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/lvgl_pixel_orbit.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/speed_font.hpp"
+#include "tesla_headup/adapters/dashkit_tesla/dashkit_telemetry_ingestor.hpp"
+#include "tesla_headup/application/hud_runtime/speed_limit_presenter.hpp"
+#include "tesla_headup/application/hud_runtime/dashboard_render_scheduler.hpp"
 
 #include <algorithm>
 #include <array>
@@ -310,6 +313,71 @@ TEST_CASE("Road Scene reversing moves lane markings back by the travelled distan
                 CHECK_EQ(start[y * 600 + x], reversed[y * 600 + x]);
 }
 
+TEST_CASE("Both HUDs render CAN NONE as a striped sign and hide only unknown") {
+    using namespace tesla_headup;
+    for (const bool road : {false, true}) {
+        PreviewOptions options;
+        options.preview_road_scene = road;
+        Fixture fixture{options};
+        application::TelemetryStore telemetry;
+        application::SpeedLimitIndicator feature;
+        application::Dashboard dashboard{fixture.display->canvas()};
+        CHECK(dashboard.add_feature(feature, false));
+        application::DashboardRenderScheduler scheduler{dashboard};
+        application::SpeedLimitPresenter presenter{telemetry, feature, dashboard, scheduler};
+        dashkit::DashKitTelemetryIngestor ingestor{telemetry};
+        unsigned step = 0;
+        // Interleave known limits with NONE, including every possible upper
+        // flag combination. Each NONE replaces the number with stripes.
+        for (const auto packed : {10,31,26,63,30,95,16,127,10,159,26,191,30,223,16,255,26,0}) {
+            const auto now = std::chrono::milliseconds{100 * step++};
+            const std::array<std::uint8_t, 19> packet{
+                1, 1,0,0,0, 0, 0x99,0x03,0,0, 8,
+                0,static_cast<std::uint8_t>(packed),0,0,0,0,0,0};
+            CHECK(ingestor.ingest(packet, now).accepted_packet());
+            CHECK(presenter.refresh(now));
+            CHECK(scheduler.tick(now));
+            fixture.display->refresh();
+            const auto raw = packed & 31;
+            const bool numeric = raw != 0 && raw != 31;
+            CHECK_EQ(dashboard.is_enabled(application::FeatureId::SpeedLimit), raw != 0);
+            if (raw != 0) CHECK_EQ(feature.speed_limit().is_unrestricted(), raw == 31);
+            if (numeric) CHECK_EQ(feature.speed_limit().display_value(), raw * 5);
+            const auto pixels = fixture.pixels();
+            unsigned red = 0;
+            for (int y = 0; y < 260; ++y)
+                for (int x = 480; x < 600; ++x)
+                    red += pixels[y * 600 + x] == lv_color_to_u16(lv_color_hex(0xE02020));
+            if (numeric) CHECK(red > 500);
+            else CHECK_EQ(red, 0U);
+            unsigned white = 0;
+            for (int y = 0; y < 260; ++y)
+                for (int x = 480; x < 600; ++x)
+                    white += pixels[y * 600 + x] == 0xFFFF;
+            if (raw == 31) CHECK(white > 1500);
+            if (raw == 0) CHECK_EQ(white, 0U);
+            if (raw == 31) {
+                int left = 600, right = 0, top = 450, bottom = 0;
+                for (int y = 0; y < 260; ++y) for (int x = 480; x < 600; ++x) {
+                    if (pixels[y * 600 + x] != 0xFFFF) continue;
+                    left = std::min(left, x); right = std::max(right, x);
+                    top = std::min(top, y); bottom = std::max(bottom, y);
+                }
+                const int cx = (left + right) / 2, cy = (top + bottom) / 2;
+                unsigned stripes = 0;
+                bool previous_dark = false;
+                // Restrict the scan to the stripe band, excluding the inset ring.
+                for (int x = cx - 23; x <= cx + 23; ++x) {
+                    const bool dark = pixels[cy * 600 + x] == lv_color_to_u16(lv_color_hex(0x202020));
+                    if (dark && !previous_dark) ++stripes;
+                    previous_dark = dark;
+                }
+                CHECK_EQ(stripes, 5U);
+            }
+        }
+    }
+}
+
 TEST_CASE("Road Scene centers Autopilot above the speed unit as digit widths change") {
     using namespace tesla_headup;
     Fixture fixture;
@@ -559,6 +627,7 @@ TEST_CASE("Corrected optical grid is opt-in and mirrored only after remapping") 
 TEST_CASE("simulator preview speeds preserve defaults and reject malformed or out of range input") {
     CHECK_EQ(parse({"simulator"}).preview_speed, 135);
     CHECK_EQ(parse({"simulator"}).preview_speed_limit, 50);
+    CHECK(parse({"simulator", "--preview-no-speed-limit"}).preview_no_speed_limit);
     const auto options = parse({"simulator", "--preview-speed", "130", "--preview-speed-limit", "130"});
     CHECK(options.error.empty());
     CHECK_EQ(options.preview_speed, 130);

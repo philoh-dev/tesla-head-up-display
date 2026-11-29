@@ -15,6 +15,7 @@ void SpeedLimitIndicator::render(DashboardCanvas& canvas) const {
         .role = TextRole::SpeedLimit,
         .horizontal_offset = 220,
         .vertical_offset = 45,
+        .unrestricted_speed_limit = speed_limit_.is_unrestricted(),
     });
 }
 
@@ -22,6 +23,7 @@ void SpeedLimitIndicator::set_speed_limit(
     domain::SpeedLimit speed_limit) noexcept {
     speed_limit_ = speed_limit;
     label_.fill('\0');
+    if (speed_limit.is_unrestricted()) return;
     (void)std::to_chars(
         label_.data(),
         label_.data() + label_.size() - 1,

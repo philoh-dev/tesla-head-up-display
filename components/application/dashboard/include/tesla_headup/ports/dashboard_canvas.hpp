@@ -58,6 +58,7 @@ struct TextElement {
     Anchor anchor{Anchor::Center};
     std::int16_t horizontal_offset{0};
     std::int16_t vertical_offset{0};
+    bool unrestricted_speed_limit{false};
 };
 
 struct SymbolElement {

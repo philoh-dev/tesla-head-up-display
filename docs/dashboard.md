@@ -5,19 +5,35 @@ canvas. They share feature outputs and telemetry freshness behavior. The initial
 layout is configurable; single-finger horizontal swipes switch at runtime without
 changing the telemetry session. Output mirroring belongs to the panel/SDL adapter.
 
-True HUD centers a large Inter speed value with unit, a speed-limit sign above,
+The fused CAN speed-limit field reserves raw 31 for NONE and raw 0 for unknown.
+NONE is a distinct fresh no-limit state, shown as a white disc with a thin outer
+border, inset dark ring and five slim diagonal stripes in both layouts. The
+72-pixel sign uses a 1-pixel outer border, 2-pixel inset ring and 2-pixel stripes.
+It is never scaled to
+numeric 155. Unknown, stale or unavailable telemetry hides the sign. The HUD
+uses the vehicle's explicit NONE status; it does not infer road type or country.
+Regression checks cover every packed byte, including upper flag bits, and
+numeric/no-limit/unknown transitions in both layouts.
+
+True HUD centers a large Inter speed value with unit at the top, a speed-limit sign above the unit,
 corner arrows, blind-spot warnings and a bottom battery/gear/status row. Its
 power/regen gauge fills from the center, gray for consumption and green for regeneration.
 The speed-limit circle follows the horizontal center of the speed unit, with its
-top edge aligned to the visible top of the current speed digits. Its
+top edge anchored to the fixed speed-digit envelope, so different digits cannot
+move the sign vertically. Its
 digits are centered using their visible bounds, including after startup and
-changes between one-, two- and three-digit values. The footer has 50 pixels of
-additional bottom clearance. Both layouts lower the speed group and speed-limit
-sign by 20 pixels to keep them clear of the combiner's upper edge with optical
-correction enabled.
+changes between one-, two- and three-digit values. True HUD matches Road Scene's
+72-pixel sign, 8-pixel numeric ring and 26-pixel Inter Semibold numerals, and
+uses the same refined no-limit drawing. Its existing active-Autopilot blue
+numeric ring remains available. The footer has 50 pixels of
+additional bottom clearance. True HUD places the visible digit top and sign at
+the 37-pixel safe inset; its footer remains at its previous position. Road Scene
+adds 20 pixels of speed-group top clearance for the optical correction.
 
 Road Scene uses the approved Model Y Juniper Stealth Grey artwork from the Rive
-dashboard. Speed and speed limit stay at the top. The entire road/vehicle group
+dashboard. Speed and speed limit stay at the top. Road Scene uses 26-pixel
+Inter Semibold speed-limit digits inside its unchanged 72-pixel circle.
+The entire road/vehicle group
 sits 36 physical pixels lower inside its driving region. The composition starts
 at the top. The road projection is 256 pixels tall (reduced from 306), with
 vehicle positions following that shorter depth scale and sprite proportions

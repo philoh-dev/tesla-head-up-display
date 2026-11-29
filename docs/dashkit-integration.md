@@ -175,13 +175,15 @@ beyond 1,500 ms clears the icon. Other signal deadlines remain independent.
 
 The same frame supplies `DAS_fusedSpeedLimit` in bits 8-12. The compact decoder
 multiplies the five-bit raw value by five, matching DashPilot's Tesla mapper and
-DBC. Raw values `0` (`UNKNOWN_SNA`) and `31` (`NONE`) hide the sign. Valid data
-is presented as a white circle with a thick red border and black numerals, and
-is removed after 1,500 ms without an updated limit. The
+DBC. Raw `0` (`UNKNOWN_SNA`) hides the sign. Raw `31` (`NONE`) is handled before
+scaling and becomes a distinct no-limit value, shown as a white circle with a
+thin dark border and five diagonal dark stripes. Numeric limits retain the
+normal numbered sign. Both numeric and no-limit signs are removed after
+1,500 ms without an updated limit. The
 [DBC specifies a 500 ms cycle for DAS_status](https://github.com/softwiredtech/dashpilot/blob/3db1c41cbb0e3b030175078b48145448e81fd462/dashpilot-android/app/src/main/assets/vehicles/tesla/bus_1_tesla_vehicle.dbc#L9293-L9294),
 so expiring the sign at exactly 500 ms caused hide/show flicker during normal
 BLE delivery jitter. The three-cycle window tolerates jitter and missed
-updates; explicit `UNKNOWN_SNA`/`NONE` still hides the sign immediately. Speed
+updates; explicit `UNKNOWN_SNA` still hides the sign immediately. Speed
 and blind-spot freshness deadlines are unchanged.
 
 `DashKitTelemetryIngestor` connects each valid notification batch to the Tesla

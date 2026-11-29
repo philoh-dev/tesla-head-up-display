@@ -37,13 +37,31 @@ TEST_CASE("decodes the fused speed limit in five-unit increments") {
 TEST_CASE("unknown and absent fused speed limits are unavailable") {
     std::array<std::uint8_t, 8> data{};
 
-    for (const std::uint8_t raw : {0U, 31U}) {
+    for (const std::uint8_t raw : {0U}) {
         const auto result = decode_driver_assistance(
             das_status_frame(0, data, 123, raw));
         CHECK_EQ(
             result.speed_limit.validity,
             TeslaSignalValidity::Unavailable);
         CHECK(!result.speed_limit.value.has_value());
+    }
+}
+
+TEST_CASE("all packed speed-limit bytes mask flags and never turn NONE into numeric 155") {
+    std::array<std::uint8_t, 8> data{};
+    for (unsigned packed = 0; packed < 256; ++packed) {
+        const auto result = decode_driver_assistance(
+            das_status_frame(0, data, 123, static_cast<std::uint8_t>(packed)));
+        const auto raw = packed & 31U;
+        CHECK_EQ(result.speed_limit.raw_value, raw);
+        if (raw == 0) {
+            CHECK_EQ(result.speed_limit.validity, TeslaSignalValidity::Unavailable);
+            CHECK(!result.speed_limit.value.has_value());
+        } else {
+            CHECK_EQ(result.speed_limit.validity, TeslaSignalValidity::Valid);
+            CHECK_EQ(result.speed_limit.value->is_unrestricted(), raw == 31);
+            if (raw != 31) CHECK_EQ(result.speed_limit.value->display_value(), raw * 5U);
+        }
     }
 }
 

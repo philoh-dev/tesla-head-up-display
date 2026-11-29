@@ -54,7 +54,12 @@ AutopilotDecodeValue decode_autopilot(std::uint8_t raw) noexcept {
 }
 
 SpeedLimitDecodeValue decode_speed_limit(std::uint8_t raw) noexcept {
-    if (raw == 0U || raw == 31U) {
+    // DBC: 0 = UNKNOWN_SNA, 31 = NONE. Handle these before multiplying:
+    // NONE is not a numeric 155 km/h (or mph) limit.
+    if (raw == 31U) {
+        return {TeslaSignalValidity::Valid, domain::SpeedLimit::unrestricted(), raw};
+    }
+    if (raw == 0U) {
         return {TeslaSignalValidity::Unavailable, std::nullopt, raw};
     }
     const auto value = domain::SpeedLimit::from_display_value(
