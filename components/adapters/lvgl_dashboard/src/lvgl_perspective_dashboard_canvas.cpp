@@ -237,7 +237,7 @@ const auto road_lines = [] {
 }();
 
 const lv_image_dsc_t& vehicle_image(int side, bool red, bool parked = false) {
-    if (side < 0) return parked ? assets::road_scene_park_image : assets::road_scene_vehicle_image;
+    if (side < 0) return parked ? assets::perspective_park_image : assets::perspective_vehicle_image;
     return side == 0 ? (red ? assets::blind_spot_left_image : assets::blind_spot_left_grey_image)
                      : (red ? assets::blind_spot_right_image : assets::blind_spot_right_grey_image);
 }
@@ -360,7 +360,7 @@ void set_native_segment(lv_obj_t* line, std::array<lv_point_precise_t, 2>& point
     lv_line_set_points(line, points.data(), points.size());
 }
 
-bool create_road_scene(
+bool create_perspective(
     lv_obj_t& root,
     std::array<lv_obj_t*, 10>& line_slots,
     std::array<std::array<lv_point_precise_t, 2>, 10>& line_points,
@@ -403,31 +403,31 @@ const lv_image_dsc_t* symbol_image(application::Symbol symbol) {
     switch (symbol) {
     case application::Symbol::LeftArrow: return &assets::turn_left_image;
     case application::Symbol::RightArrow: return &assets::turn_right_image;
-    case application::Symbol::Autopilot: return &assets::autopilot_road_scene_image;
+    case application::Symbol::Autopilot: return &assets::autopilot_perspective_image;
     }
     return nullptr;
 }
 
 }  // namespace
 
-int LvglRoadSceneCanvas::px(int value) const noexcept { return scale_px(value); }
+int LvglPerspectiveCanvas::px(int value) const noexcept { return scale_px(value); }
 
-lv_obj_t* LvglRoadSceneCanvas::scaled_box(lv_obj_t& parent, int x, int y, int width,
+lv_obj_t* LvglPerspectiveCanvas::scaled_box(lv_obj_t& parent, int x, int y, int width,
                                         int height, std::uint32_t color, int radius) {
     return create_box(parent, px(x), px(y), px(width), px(height), color, px(radius));
 }
 
-LvglRoadSceneCanvas::~LvglRoadSceneCanvas() {
+LvglPerspectiveCanvas::~LvglPerspectiveCanvas() {
     shutdown();
 }
 
-void LvglRoadSceneCanvas::shutdown() noexcept {
+void LvglPerspectiveCanvas::shutdown() noexcept {
     if (road_animation_timer_ != nullptr) {
         lv_timer_delete(road_animation_timer_);
         road_animation_timer_ = nullptr;
     }
     pixel_orbit_.shutdown();
-    if (vehicle_assets_retained_) assets::release_road_scene_images();
+    if (vehicle_assets_retained_) assets::release_perspective_images();
     vehicle_assets_retained_ = false;
     road_line_slots_.fill(nullptr);
     outer_line_slots_.fill(nullptr);
@@ -443,8 +443,8 @@ void LvglRoadSceneCanvas::shutdown() noexcept {
     battery_label_ = nullptr;
 }
 
-void LvglRoadSceneCanvas::road_animation_tick(lv_timer_t* timer) {
-    auto* canvas = static_cast<LvglRoadSceneCanvas*>(
+void LvglPerspectiveCanvas::road_animation_tick(lv_timer_t* timer) {
+    auto* canvas = static_cast<LvglPerspectiveCanvas*>(
         lv_timer_get_user_data(timer));
     if (canvas == nullptr) {
         return;
@@ -466,7 +466,7 @@ void LvglRoadSceneCanvas::road_animation_tick(lv_timer_t* timer) {
     canvas->update_road_geometry();
 }
 
-void LvglRoadSceneCanvas::update_road_geometry() noexcept {
+void LvglPerspectiveCanvas::update_road_geometry() noexcept {
     auto* display = lv_obj_get_display(root_);
     const bool batch = lv_display_is_invalidation_enabled(display);
     if (batch) lv_display_enable_invalidation(display, false);
@@ -503,11 +503,11 @@ void LvglRoadSceneCanvas::update_road_geometry() noexcept {
     }
 }
 
-bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
+bool LvglPerspectiveCanvas::initialize(lv_display_t& display) noexcept {
     shutdown();
     if (lv_display_get_horizontal_resolution(&display) != 600 ||
         lv_display_get_vertical_resolution(&display) != 450) return false;
-    if (!assets::retain_road_scene_images()) return false;
+    if (!assets::retain_perspective_images()) return false;
     vehicle_assets_retained_ = true;
     root_ = pixel_orbit_.initialize(display);
     if (root_ == nullptr) {
@@ -540,7 +540,7 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
         scenery = create_region(*root_, px(48), scenery_height_px, px(800));
         if (scenery == nullptr) return false;
     }
-    if (!create_road_scene(
+    if (!create_perspective(
             *scenery, road_line_slots_, road_line_points_,
             outer_line_slots_, outer_line_points_)) {
         return false;
@@ -575,9 +575,9 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
                                   50, 14, 0x5CBD68, 1);
         battery_label_ = lv_label_create(battery_group_);
         if (battery_fill_ == nullptr || battery_label_ == nullptr) return false;
-        lv_obj_set_style_text_font(battery_label_, footer_font(), LV_PART_MAIN);
-        lv_obj_set_style_text_color(battery_label_, lv_color_hex(secondary_foreground), LV_PART_MAIN);
-        align_object(battery_label_, LV_ALIGN_LEFT_MID, px(72), 0);
+        lv_obj_set_style_text_font(battery_label_, &tesla_headup_inter_medium_18, LV_PART_MAIN);
+        lv_obj_set_style_text_color(battery_label_, lv_color_white(), LV_PART_MAIN);
+        align_object(battery_label_, LV_ALIGN_TOP_LEFT, 58, 0);
         hide(battery_group_);
     }
 
@@ -654,11 +654,11 @@ bool LvglRoadSceneCanvas::initialize(lv_display_t& display) noexcept {
     return true;
 }
 
-bool LvglRoadSceneCanvas::ready() const noexcept {
+bool LvglPerspectiveCanvas::ready() const noexcept {
     return root_ != nullptr;
 }
 
-void LvglRoadSceneCanvas::begin_frame() {
+void LvglPerspectiveCanvas::begin_frame() {
     // Record this frame's outputs without hiding unchanged retained widgets.
     // Transient hide/show and identical style writes otherwise repaint them.
     text_drawn_.fill(false);
@@ -670,7 +670,7 @@ void LvglRoadSceneCanvas::begin_frame() {
     road_direction_ = 1;
 }
 
-void LvglRoadSceneCanvas::draw_text(
+void LvglPerspectiveCanvas::draw_text(
     const application::TextElement& element) {
     const auto index = text_slot(element.role);
     text_drawn_[index] = true;
@@ -774,7 +774,7 @@ void LvglRoadSceneCanvas::draw_text(
     show(label);
 }
 
-void LvglRoadSceneCanvas::draw_power(const application::PowerBarElement& element) {
+void LvglPerspectiveCanvas::draw_power(const application::PowerBarElement& element) {
     const auto level = std::clamp<std::int32_t>(element.permille, -1000, 1000);
     if (level == 0 || power_fill_ == nullptr) {
         return;
@@ -790,7 +790,7 @@ void LvglRoadSceneCanvas::draw_power(const application::PowerBarElement& element
     show(*power_fill_);
 }
 
-void LvglRoadSceneCanvas::draw_symbol(
+void LvglPerspectiveCanvas::draw_symbol(
     const application::SymbolElement& element) {
     if (element.role == application::SymbolRole::TurnSignal) {
         if (element.symbol == application::Symbol::LeftArrow) {
@@ -848,7 +848,7 @@ void LvglRoadSceneCanvas::draw_symbol(
     show(image);
 }
 
-void LvglRoadSceneCanvas::draw_edge_gradient(
+void LvglPerspectiveCanvas::draw_edge_gradient(
     const application::EdgeGradientElement& element) {
     const auto vehicle_index =
         element.edge == application::DisplayEdge::Left ? 0U : 1U;
@@ -863,7 +863,7 @@ void LvglRoadSceneCanvas::draw_edge_gradient(
     show(vehicle);
 }
 
-void LvglRoadSceneCanvas::draw_battery(const application::BatteryChargeElement& element) {
+void LvglPerspectiveCanvas::draw_battery(const application::BatteryChargeElement& element) {
     if (battery_group_ == nullptr || element.percent > 100) return;
     battery_drawn_ = true;
     const auto percent = element.percent;
@@ -883,10 +883,15 @@ void LvglRoadSceneCanvas::draw_battery(const application::BatteryChargeElement& 
     text[index++] = '%';
     if (std::string_view{lv_label_get_text(battery_label_)} != text)
         lv_label_set_text(battery_label_, text);
+    // Match Minimalistic's white 18px text and center its painted glyphs on the
+    // footer row instead of using the font's asymmetric line padding.
+    const auto ink = text_ink_bounds(&tesla_headup_inter_medium_18, text);
+    align_object(battery_label_, LV_ALIGN_TOP_LEFT, 58,
+        px(32) / 2 - (ink[0] + ink[1]) / 2);
     show(*battery_group_);
 }
 
-void LvglRoadSceneCanvas::end_frame() {
+void LvglPerspectiveCanvas::end_frame() {
     for (std::size_t index = 0; index < text_slots_.size(); ++index)
         if (!text_drawn_[index]) hide(text_slots_[index]);
     for (std::size_t index = next_image_slot_; index < image_slots_.size(); ++index)
@@ -918,6 +923,8 @@ void LvglRoadSceneCanvas::end_frame() {
     if (parked) {
         hide(text_slots_[text_slot(application::TextRole::PrimaryValue)]);
         hide(text_slots_[text_slot(application::TextRole::Unit)]);
+        hide(text_slots_[text_slot(application::TextRole::SpeedLimit)]);
+        hide(speed_limit_sign_);
         hide(power_track_);
     } else {
         show(*power_track_);

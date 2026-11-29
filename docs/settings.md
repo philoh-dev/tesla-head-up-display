@@ -27,8 +27,8 @@ command; Newhaven uses the NHD-TFT40 PWM input through a non-inverting level
 shifter (its pull-up is 5 V; see [wiring](newhaven-wiring.md)). Mirroring is applied once at
 final output, not per symbol. Newhaven placement is separate build configuration
 (`CONFIG_TESLA_HEADUP_RGB_ORIGIN_X/Y`) or an adapter API call, not persisted settings.
-Full-panel RGB road scene fixes origin to `(0,0)`; compact-origin preferences
-apply only when `CONFIG_TESLA_HEADUP_RGB_FULL_ROAD_SCENE` is disabled or `true_hud` is selected.
+Full-panel RGB perspective fixes origin to `(0,0)`; compact-origin preferences
+apply only when `CONFIG_TESLA_HEADUP_RGB_FULL_PERSPECTIVE` is disabled or `minimalistic` is selected.
 
 ## Ports and application behavior
 

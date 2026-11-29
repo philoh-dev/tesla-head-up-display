@@ -12,18 +12,18 @@ POWERSHELL = shutil.which('pwsh') or shutil.which('powershell')
 @unittest.skipUnless(POWERSHELL, 'PowerShell is required for Windows launcher checks')
 class FlashScriptTests(unittest.TestCase):
     def test_optical_correction_defaults_on_for_both_layouts_with_explicit_disable(self):
-        for layout in ('true_hud', 'road_scene'):
+        for layout in ('minimalistic', 'perspective'):
             default = self.plan('-Layout', layout, '-BuildOnly')
             self.assertEqual(default.returncode, 0, default.stderr)
             self.assertIn('-DTESLA_HEADUP_OPTICAL_CORRECTION=ON', default.stdout)
         disabled = self.plan('-NoOpticalCorrection', '-BuildOnly')
         self.assertEqual(disabled.returncode, 0, disabled.stderr)
         self.assertIn('-DTESLA_HEADUP_OPTICAL_CORRECTION=OFF', disabled.stdout)
-    def test_demo_plan_uses_waveshare_and_road_scene_without_a_monitor(self):
-        result = self.plan('COM6', '-Board', 'waveshare_241_v2', '-Layout', 'road_scene',
+    def test_demo_plan_uses_waveshare_and_perspective_without_a_monitor(self):
+        result = self.plan('COM6', '-Board', 'waveshare_241_v2', '-Layout', 'perspective',
                            '-Mode', 'demo', '-NoMonitor')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('build-flash-waveshare_241_v2-road_scene-demo', result.stdout)
+        self.assertIn('build-flash-waveshare_241_v2-perspective-demo', result.stdout)
         self.assertIn('-DTESLA_HEADUP_FIRMWARE_MODE=demo', result.stdout)
         self.assertIn("'-p' 'COM6'", result.stdout)
         self.assertNotIn("'monitor'", result.stdout)
@@ -33,7 +33,7 @@ class FlashScriptTests(unittest.TestCase):
             result = self.plan("-Board", board, "-BuildOnly")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(f"-DTESLA_HEADUP_BOARD_PROFILE={board}", result.stdout)
-            self.assertIn(f"build-flash-{board}-true_hud-normal", result.stdout)
+            self.assertIn(f"build-flash-{board}-minimalistic-normal", result.stdout)
 
     def plan(self, *arguments):
         # The script must resolve the repository from its own path, not the cwd.
@@ -50,8 +50,8 @@ class FlashScriptTests(unittest.TestCase):
         self.assertEqual(len(commands), 3)
         self.assertIn('-DTESLA_HEADUP_BOARD_PROFILE=waveshare_241_v2', commands[0])
         self.assertIn('-DIDF_TARGET=esp32s3', commands[0])
-        self.assertIn('-DTESLA_HEADUP_DASHBOARD_LAYOUT=true_hud', commands[0])
-        self.assertIn('build-flash-waveshare_241_v2-true_hud-normal', commands[0])
+        self.assertIn('-DTESLA_HEADUP_DASHBOARD_LAYOUT=minimalistic', commands[0])
+        self.assertIn('build-flash-waveshare_241_v2-minimalistic-normal', commands[0])
         self.assertIn('sdkconfig', commands[0])
         self.assertIn('check_firmware_size.py', commands[1])
         self.assertIn('1179648', commands[1])
@@ -59,7 +59,7 @@ class FlashScriptTests(unittest.TestCase):
         self.assertIn("'flash' 'monitor'", commands[2])
 
     def test_layouts_and_modes_have_isolated_builds(self):
-        for layout in ('true_hud', 'road_scene'):
+        for layout in ('minimalistic', 'perspective'):
             for mode in ('normal', 'demo', 'display_self_test', 'optical_calibration'):
                 with self.subTest(layout=layout, mode=mode):
                     result = self.plan('-Layout', layout, '-Mode', mode)
@@ -101,7 +101,7 @@ class FlashScriptTests(unittest.TestCase):
                 capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(f"'{checkout / 'firmware'}'", result.stdout)
-            self.assertIn(f"'-DSDKCONFIG={checkout / 'build-flash-waveshare_241_v2-true_hud-normal' / 'sdkconfig'}'",
+            self.assertIn(f"'-DSDKCONFIG={checkout / 'build-flash-waveshare_241_v2-minimalistic-normal' / 'sdkconfig'}'",
                           result.stdout)
 
     def test_missing_sdk_stops_before_build_or_flash(self):

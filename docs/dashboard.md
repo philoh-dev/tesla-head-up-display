@@ -1,6 +1,6 @@
 # Dashboard
 
-Both `true_hud` and `road_scene` render on the Waveshare V2's native 600×450
+Both `minimalistic` and `perspective` render on the Waveshare V2's native 600×450
 canvas. They share feature outputs and telemetry freshness behavior. The initial
 layout is configurable; single-finger horizontal swipes switch at runtime without
 changing the telemetry session. Output mirroring belongs to the panel/SDL adapter.
@@ -15,23 +15,25 @@ uses the vehicle's explicit NONE status; it does not infer road type or country.
 Regression checks cover every packed byte, including upper flag bits, and
 numeric/no-limit/unknown transitions in both layouts.
 
-True HUD centers a large Inter speed value with unit at the top, a speed-limit sign above the unit,
+Minimalistic centers a large Inter speed value with unit at the top, a speed-limit sign above the unit,
 corner arrows, blind-spot warnings and a bottom battery/gear/status row. Its
 power/regen gauge fills from the center, gray for consumption and green for regeneration.
 The speed-limit circle follows the horizontal center of the speed unit, with its
 top edge anchored to the fixed speed-digit envelope, so different digits cannot
 move the sign vertically. Its
 digits are centered using their visible bounds, including after startup and
-changes between one-, two- and three-digit values. True HUD matches Road Scene's
+changes between one-, two- and three-digit values. Minimalistic matches Perspective's
 72-pixel sign, 8-pixel numeric ring and 26-pixel Inter Semibold numerals, and
 uses the same refined no-limit drawing. Its existing active-Autopilot blue
 numeric ring remains available. The footer has 50 pixels of
-additional bottom clearance. True HUD places the visible digit top and sign at
-the 37-pixel safe inset; its footer remains at its previous position. Road Scene
+additional bottom clearance. Minimalistic places the visible digit top and sign at
+the 37-pixel safe inset. Both layouts center the footer row at panel y=322;
+Minimalistic's blind-spot indicators are centered in the gap below the turn arrows
+and above the footer. Perspective
 adds 20 pixels of speed-group top clearance for the optical correction.
 
-Road Scene uses the approved Model Y Juniper Stealth Grey artwork from the Rive
-dashboard. Speed and speed limit stay at the top. Road Scene uses 26-pixel
+Perspective uses the approved Model Y Juniper Stealth Grey artwork from the Rive
+dashboard. Speed and speed limit stay at the top. Perspective uses 26-pixel
 Inter Semibold speed-limit digits inside its unchanged 72-pixel circle.
 The entire road/vehicle group
 sits 36 physical pixels lower inside its driving region. The composition starts
@@ -40,7 +42,10 @@ vehicle positions following that shorter depth scale and sprite proportions
 unchanged. The footer starts at y=301 with height 54, leaving a 95-pixel bottom
 gap (the original 45 plus 50 additional pixels). Its power
 gauge stays 300 px wide and is 9 px tall, centered vertically with the battery
-percentage and gear row (panel y=322). The Autopilot badge is centered above
+percentage and gear row (panel y=322).
+Both layouts use white 18-pixel Inter Medium battery percentage text, centered
+by its visible glyphs on the footer row with the same icon-to-text spacing.
+The Autopilot badge is centered above
 the speed unit beside the current speed, with an 8-pixel gap above the unit's
 visible text. It follows the unit as digit widths change and hides with the
 speed in Park.
@@ -52,7 +57,8 @@ phase. Outer occupied-lane boundaries use one
 continuous tapered silhouette, avoiding stacked integer-width strokes. Normal
 dividers are white, Autopilot colors them blue, and a matching turn signal plus
 occupied blind spot colors the relevant divider red. Outer boundaries remain gray.
-Park hides lane markings and adjacent vehicles and selects the parked car asset.
+Park hides lane markings and adjacent vehicles. Both layouts show the same
+parked-car asset at the same position and scale, and hide the speed-limit sign.
 Both layouts hide the current speed, its unit, and the entire power/regen track
 while a fresh P gear is rendered. They return when leaving Park or when P is
 no longer rendered.

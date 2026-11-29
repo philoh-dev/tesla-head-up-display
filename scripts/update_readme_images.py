@@ -10,22 +10,38 @@ ROOT = Path(__file__).resolve().parents[1]
 PREVIEWS = {
     "waveshare-optical-calibration": ("--calibration-grid",),
     "waveshare-optical-trial": ("--calibration-grid", "--optical-correction"),
-    "waveshare-true-hud": ("--preview-true-hud", "--preview-no-turn-signal", "--preview-no-blind-spots"),
-    "waveshare-true-hud-limit-80": ("--preview-true-hud", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "80"),
-    "waveshare-true-hud-limit-130": ("--preview-true-hud", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "130"),
-    "waveshare-road-scene": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots"),
-    "waveshare-road-scene-limit-80": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "80"),
-    "waveshare-road-scene-limit-130": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "130"),
-    "waveshare-road-scene-unrestricted": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-no-speed-limit"),
-    "waveshare-true-hud-unrestricted": ("--preview-true-hud", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-no-speed-limit"),
-    "waveshare-road-scene-boundaries": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-both-blind-spots"),
-    "waveshare-road-scene-park": ("--preview-road-scene", "--preview-park"),
-    "dashboard-true-hud": ("--preview-true-hud", "--preview-left-turn-signal", "--preview-both-blind-spots"),
-    "dashboard-road-scene-simulator": ("--preview-road-scene", "--preview-left-turn-signal", "--preview-both-blind-spots"),
-    "dashboard-road-scene-right-signal": ("--preview-road-scene", "--preview-right-turn-signal", "--preview-right-blind-spot"),
-    "dashboard-road-scene-no-signal": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-both-blind-spots"),
-    "dashboard-road-scene-recuperation": ("--preview-road-scene", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-regeneration"),
+    "waveshare-minimalistic": ("--preview-minimalistic", "--preview-no-turn-signal", "--preview-no-blind-spots"),
+    "waveshare-minimalistic-limit-80": ("--preview-minimalistic", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "80"),
+    "waveshare-minimalistic-limit-130": ("--preview-minimalistic", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "130"),
+    "waveshare-perspective": ("--preview-perspective", "--preview-no-turn-signal", "--preview-no-blind-spots"),
+    "waveshare-perspective-limit-80": ("--preview-perspective", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "80"),
+    "waveshare-perspective-limit-130": ("--preview-perspective", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-speed-limit", "130"),
+    "waveshare-perspective-unrestricted": ("--preview-perspective", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-no-speed-limit"),
+    "waveshare-minimalistic-unrestricted": ("--preview-minimalistic", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-no-speed-limit"),
+    "waveshare-perspective-boundaries": ("--preview-perspective", "--preview-no-turn-signal", "--preview-both-blind-spots"),
+    "waveshare-perspective-park": ("--preview-perspective", "--preview-park"),
+    "dashboard-minimalistic": ("--preview-minimalistic", "--preview-left-turn-signal", "--preview-both-blind-spots"),
+    "dashboard-perspective-simulator": ("--preview-perspective", "--preview-left-turn-signal", "--preview-both-blind-spots"),
+    "dashboard-perspective-right-signal": ("--preview-perspective", "--preview-right-turn-signal", "--preview-right-blind-spot"),
+    "dashboard-perspective-no-signal": ("--preview-perspective", "--preview-no-turn-signal", "--preview-both-blind-spots"),
+    "dashboard-perspective-recuperation": ("--preview-perspective", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-regeneration"),
 }
+
+# Explicitly disable unrelated signals for each comparison. The simulator's
+# occupied-lane default is left only; omitting --preview-no-blind-spots selects it.
+COMPARISON_STATES = (
+    ("park", "Park", ("--preview-park", "--preview-no-autopilot", "--preview-no-turn-signal", "--preview-no-blind-spots")),
+    ("drive-80", "Drive (speed limit 80)", ("--preview-no-autopilot", "--preview-no-turn-signal", "--preview-no-blind-spots")),
+    ("drive-unrestricted", "Drive (no speed limit — Autobahn)", ("--preview-no-autopilot", "--preview-no-turn-signal", "--preview-no-blind-spots", "--preview-no-speed-limit")),
+    ("drive-autopilot", "Drive + Autopilot", ("--preview-no-turn-signal", "--preview-no-blind-spots")),
+    ("drive-blind-left", "Drive + blind-spot car left", ("--preview-no-autopilot", "--preview-no-turn-signal")),
+    ("drive-blind-left-turn-left", "Drive + blind-spot car left + turn signal left", ("--preview-no-autopilot", "--preview-left-turn-signal")),
+    ("drive-turn-left", "Drive + turn signal left", ("--preview-no-autopilot", "--preview-left-turn-signal", "--preview-no-blind-spots")),
+)
+for layout in ("minimalistic", "perspective"):
+    for state, _, options in COMPARISON_STATES:
+        PREVIEWS[f"comparison-{layout}-{state}"] = (
+            f"--preview-{layout}", "--preview-speed-limit", "80", *options)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

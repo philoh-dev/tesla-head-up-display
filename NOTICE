@@ -6,8 +6,8 @@ The MIT license in LICENSE covers original project code, documentation, and
 project-created artwork. Retain that copyright and license notice when
 redistributing copies or substantial portions of this work.
 
-Turn-signal arrows and True HUD blind-spot icons are project-created artwork.
-The Road Scene Autopilot badge is part of the imported Juniper artwork below.
+Turn-signal arrows and Minimalistic blind-spot icons are project-created artwork.
+The Perspective Autopilot badge is part of the imported Juniper artwork below.
 
 Third-party materials retain their own copyrights and license conditions;
 the project's MIT license does not relicense them:
@@ -25,7 +25,7 @@ the project's MIT license does not relicense them:
   those supplied with ESP-IDF, LVGL, SDL, and the other dependency packages.
 
 Generated image descriptors do not change the underlying artwork's terms.
-The Juniper Road Scene reuses approved illustrative PNG artwork from the
+The Juniper Perspective reuses approved illustrative PNG artwork from the
 tesla-hud-rive-dashboard project; source hashes and preparation details are in
 assets/vehicles/juniper-stealth-grey/README.md.
 Tesla names and marks remain the property of their respective owners. This

@@ -4,13 +4,22 @@ Tesla telemetry HUD for the **Waveshare ESP32-S3-Touch-AMOLED-2.41 Rev2.0**, usi
 ESP-IDF 5.4.4, LVGL 9.3 and a receive-only DashKit BLE client. This is the only
 supported display and board revision. Both layouts render at native **600×450**.
 
-Swipe left or right to switch between True HUD and Road Scene. The latter reuses
+Swipe left or right to switch between Minimalistic and Perspective. The latter reuses
 the Model Y Juniper Stealth Grey assets from the Rive dashboard, with feathered
 perspective lanes, occupied adjacent lanes and a bottom power/regen gauge.
 
-![True HUD](docs/images/waveshare-true-hud.png)
+Synthetic native 600×450 previews. Driving speed is 75 km/h; the limit is 80
+unless shown as unrestricted. Autopilot is active only in its named row.
 
-![Road Scene](docs/images/waveshare-road-scene.png)
+| State | Minimalistic | Perspective |
+| --- | --- | --- |
+| Park | ![Minimalistic Park](docs/images/comparison-minimalistic-park.png) | ![Perspective Park](docs/images/comparison-perspective-park.png) |
+| Drive (speed limit 80) | ![Minimalistic Drive](docs/images/comparison-minimalistic-drive-80.png) | ![Perspective Drive](docs/images/comparison-perspective-drive-80.png) |
+| Drive (no speed limit — Autobahn) | ![Minimalistic unrestricted](docs/images/comparison-minimalistic-drive-unrestricted.png) | ![Perspective unrestricted](docs/images/comparison-perspective-drive-unrestricted.png) |
+| Drive + Autopilot | ![Minimalistic Autopilot](docs/images/comparison-minimalistic-drive-autopilot.png) | ![Perspective Autopilot](docs/images/comparison-perspective-drive-autopilot.png) |
+| Drive + blind-spot car left | ![Minimalistic blind spot](docs/images/comparison-minimalistic-drive-blind-left.png) | ![Perspective blind spot](docs/images/comparison-perspective-drive-blind-left.png) |
+| Drive + blind-spot car left + turn signal left | ![Minimalistic blind spot and turn](docs/images/comparison-minimalistic-drive-blind-left-turn-left.png) | ![Perspective blind spot and turn](docs/images/comparison-perspective-drive-blind-left-turn-left.png) |
+| Drive + turn signal left | ![Minimalistic turn](docs/images/comparison-minimalistic-drive-turn-left.png) | ![Perspective turn](docs/images/comparison-perspective-drive-turn-left.png) |
 
 ## Build and flash
 
@@ -18,7 +27,7 @@ From the repository root on Windows:
 
 ```powershell
 ./scripts/flash.ps1 -BuildOnly
-./scripts/flash.ps1 COM6 -Layout road_scene -NoMonitor
+./scripts/flash.ps1 COM6 -Layout perspective -NoMonitor
 ```
 
 Replace COM6 with the connected board's current port. `-Layout` chooses the initial
@@ -31,7 +40,7 @@ an isolated build directory and sdkconfig. No firmware is uploaded with `-BuildO
 
 ```powershell
 ./scripts/simulate.ps1 --direct-view --preview-connected --preview-speed 75 --preview-speed-limit 50
-./scripts/simulate.ps1 --direct-view --preview-road-scene --preview-connected --preview-speed 75
+./scripts/simulate.ps1 --direct-view --preview-perspective --preview-connected --preview-speed 75
 ```
 
 Use `scripts/simulate.sh` on Linux/macOS. Mouse drags simulate horizontal swipes.

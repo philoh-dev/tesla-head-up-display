@@ -2,6 +2,7 @@
 #include "tesla_headup/adapters/lvgl_dashboard/lvgl_dashboard_canvas.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/lvgl_pixel_orbit.hpp"
 #include "tesla_headup/adapters/lvgl_dashboard/speed_font.hpp"
+#include "tesla_headup/adapters/lvgl_dashboard/indicator_images.hpp"
 #include "tesla_headup/adapters/dashkit_tesla/dashkit_telemetry_ingestor.hpp"
 #include "tesla_headup/application/dashboard/centered_vehicle_speed.hpp"
 #include "tesla_headup/application/dashboard/speed_limit_indicator.hpp"
@@ -37,7 +38,7 @@ struct Session {
             lv_display_flush_ready(display);
         });
         CHECK(canvas.initialize(*display));
-        (void)canvas.select_layout(platform::DashboardLayout::TrueHud);
+        (void)canvas.select_layout(platform::DashboardLayout::Minimalistic);
     }
     ~Session() { canvas.shutdown(); lv_display_delete(display); lv_deinit(); }
     lv_obj_t* root() { return lv_obj_get_child(lv_display_get_screen_active(display), 0); }
@@ -66,7 +67,7 @@ struct Session {
 };
 }
 
-TEST_CASE("Waveshare True HUD fits the 600x450 panel through startup and speed changes") {
+TEST_CASE("Waveshare Minimalistic fits the 600x450 panel through startup and speed changes") {
     Session session{600, 450};
     session.frame("88");
     CHECK_EQ(lv_obj_get_style_text_font(session.label(0), 0), &tesla_headup_inter_regular_160);
@@ -87,19 +88,19 @@ TEST_CASE("Waveshare True HUD fits the 600x450 panel through startup and speed c
         CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 117);
         CHECK(lv_obj_get_y(session.label(3)) > 300);
         CHECK(lv_obj_get_y(session.label(3)) < 350);
-        CHECK(lv_obj_get_y(session.power_track()) > 300);
-        CHECK(lv_obj_get_y(session.power_track()) < 370);
-        CHECK(std::all_of(session.pixels.begin() + 364 * 600, session.pixels.end(),
+        CHECK_EQ(lv_obj_get_y(session.power_track()), 319);
+        CHECK(std::all_of(session.pixels.begin() + 335 * 600, session.pixels.end(),
             [](auto pixel) { return pixel == 0; }));
     }
 }
 
-TEST_CASE("True HUD hides speed and the complete power track only for a fresh Park gear") {
+TEST_CASE("Minimalistic hides speed and the complete power track only for a fresh Park gear") {
     Session session;
     for (const auto gear : {"D", "P", "R", "P", ""}) {
         session.canvas.begin_frame();
         session.canvas.draw_text({.text="0", .role=application::TextRole::PrimaryValue});
         session.canvas.draw_text({.text="km/h", .role=application::TextRole::Unit});
+        session.canvas.draw_text({.text="80", .role=application::TextRole::SpeedLimit});
         if (std::string_view{gear} != "")
             session.canvas.draw_text({.text=gear, .role=application::TextRole::Gear});
         session.canvas.draw_power({.permille=-500});
@@ -108,10 +109,20 @@ TEST_CASE("True HUD hides speed and the complete power track only for a fresh Pa
         CHECK_EQ(lv_obj_has_flag(session.label(0), LV_OBJ_FLAG_HIDDEN), parked);
         CHECK_EQ(lv_obj_has_flag(session.label(1), LV_OBJ_FLAG_HIDDEN), parked);
         CHECK_EQ(lv_obj_has_flag(session.power_track(), LV_OBJ_FLAG_HIDDEN), parked);
+        CHECK_EQ(lv_obj_has_flag(session.label(4), LV_OBJ_FLAG_HIDDEN), parked);
+        CHECK_EQ(lv_obj_has_flag(lv_obj_get_child(session.root(), 0), LV_OBJ_FLAG_HIDDEN), parked);
+        lv_obj_t* car = nullptr;
+        for (unsigned i = 0; i < lv_obj_get_child_count(session.root()); ++i) {
+            auto* object = lv_obj_get_child(session.root(), i);
+            if (lv_obj_check_type(object, &lv_image_class) &&
+                lv_image_get_src(object) == &platform::assets::perspective_park_image) car = object;
+        }
+        CHECK(car);
+        CHECK_EQ(lv_obj_has_flag(car, LV_OBJ_FLAG_HIDDEN), !parked);
     }
 }
 
-TEST_CASE("True HUD centers speed-limit digits and keeps the sign above either speed unit") {
+TEST_CASE("Minimalistic centers speed-limit digits and keeps the sign above either speed unit") {
     Session session;
     // Check the very first telemetry frame as well as subsequent updates.
     for (const auto unit : {"km/h", "mph"}) {

@@ -5,7 +5,7 @@ compensation requires a measured inverse mapping at the intended viewing
 position. A handheld photo of normal HUD content cannot reliably determine
 that mapping. The profile fitted to photo 29977 was visually confirmed by the
 user with the corrected grid in photo 29981. Firmware now enables it by default
-for both True HUD and Road Scene. This remains a single-view calibration.
+for both Minimalistic and Perspective. This remains a single-view calibration.
 The smaller HUD footprint and increased bottom clearance keep content farther
 from the rim, but do not constitute optical calibration.
 
@@ -84,9 +84,9 @@ The firmware retains a 540,000-byte RGB565 source frame in PSRAM and resamples
 vertically with bilinear interpolation, preserving black. Dirty regions are
 expanded and merged before transfer; mirroring happens after compensation.
 Software checks cover interpolation, partial updates, bounds and mirroring.
-An 18-second Road Scene driving-demo run on the board reported 20.6–20.8 FPS
+An 18-second Perspective driving-demo run on the board reported 20.6–20.8 FPS
 after the first interval (19.0 FPS), compared with roughly 30 FPS previously
-without correction. This is a short cruise sample, not a full-cycle or True HUD
+without correction. This is a short cruise sample, not a full-cycle or Minimalistic
 benchmark. Builds with correction disabled allocate no correction framebuffer.
 
 Both layouts use the same correction at the display output, including when
@@ -98,5 +98,5 @@ layout previews can remain unwarped. Calibration mode does not receive telemetry
 Return to the driving demo after taking the calibration photo:
 
 ```powershell
-./scripts/flash.ps1 COM6 -Layout road_scene -Mode demo -NoMonitor
+./scripts/flash.ps1 COM6 -Layout perspective -Mode demo -NoMonitor
 ```

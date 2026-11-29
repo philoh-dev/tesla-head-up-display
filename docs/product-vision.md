@@ -33,7 +33,7 @@ The current firmware implements:
 - selected drive state/gear;
 - turn indicators;
 - blind-spot and Autopilot-active indication;
-- battery power use and recuperation in the road-scene layout;
+- battery power use and recuperation in the perspective layout;
 - speed limit, where available;
 - connection and stale-data indication;
 - configurable brightness, projection behavior, dashboard features, and

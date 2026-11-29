@@ -38,8 +38,8 @@ public:
         CHECK(renderer_);
         display = std::make_unique<LvglSdlDisplay>(*renderer_, options);
         CHECK_EQ(display->ready(), expect_ready);
-        if (expect_ready && !options.preview_road_scene && !options.calibration_grid)
-            (void)display->canvas().select_layout(tesla_headup::platform::DashboardLayout::TrueHud);
+        if (expect_ready && !options.preview_perspective && !options.calibration_grid)
+            (void)display->canvas().select_layout(tesla_headup::platform::DashboardLayout::Minimalistic);
         lv_tick_set_cb([]() -> std::uint32_t { return 0; });
         display->set_projection_mirrored(false);
     }
@@ -146,8 +146,8 @@ TEST_CASE("Waveshare swipes switch both HUDs repeatedly through the same dashboa
     using namespace tesla_headup;
     Fixture fixture{parse({"simulator", "--waveshare"})};
     auto& canvas = fixture.display->canvas();
-    CHECK(canvas.select_layout(platform::DashboardLayout::TrueHud) ||
-          canvas.layout() == platform::DashboardLayout::TrueHud);
+    CHECK(canvas.select_layout(platform::DashboardLayout::Minimalistic) ||
+          canvas.layout() == platform::DashboardLayout::Minimalistic);
     application::CenteredVehicleSpeed speed;
     speed.set_speed(domain::VehicleSpeed::from_kilometres_per_hour(88).value());
     application::Dashboard dashboard{canvas};
@@ -163,7 +163,7 @@ TEST_CASE("Waveshare swipes switch both HUDs repeatedly through the same dashboa
         CHECK(!canvas.touch(1, 400, 200, now));
         CHECK(!canvas.touch(1, 100, 210, now + 100));
         CHECK(canvas.touch(0, 100, 210, now + 200));
-        CHECK_EQ(canvas.layout(), platform::DashboardLayout::RoadScene);
+        CHECK_EQ(canvas.layout(), platform::DashboardLayout::Perspective);
         CHECK(canvas.take_layout_changed());
         CHECK(!canvas.take_layout_changed());
         dashboard.render();
@@ -173,25 +173,28 @@ TEST_CASE("Waveshare swipes switch both HUDs repeatedly through the same dashboa
         CHECK_EQ(road[50 * 600 + 300], 0U); // Black stage background.
         CHECK(std::count(road.begin(), road.end(),
             lv_color_to_u16(lv_color_hex(0xE02020))) > 100); // Red speed-limit ring.
-        CHECK(platform::assets::road_scene_vehicle_image.data != nullptr);
+        CHECK(platform::assets::perspective_vehicle_image.data != nullptr);
         CHECK_EQ(lv_obj_get_child_count(screen), 1U);
         CHECK(!canvas.touch(1, 100, 200, now + 300));
         CHECK(!canvas.touch(1, 400, 210, now + 400));
         CHECK(canvas.touch(0, 400, 210, now + 500));
-        CHECK_EQ(canvas.layout(), platform::DashboardLayout::TrueHud);
+        CHECK_EQ(canvas.layout(), platform::DashboardLayout::Minimalistic);
         dashboard.render();
         fixture.display->refresh();
         CHECK(fixture.pixels() == initial); // Same telemetry after every switch.
-        CHECK(platform::assets::road_scene_vehicle_image.data == nullptr);
+        CHECK(platform::assets::perspective_park_image.data != nullptr); // Both layouts now retain this shared asset.
         CHECK_EQ(lv_obj_get_child_count(screen), 1U);
     }
+    canvas.shutdown();
+    CHECK(platform::assets::perspective_park_image.data == nullptr);
+    CHECK(platform::assets::perspective_vehicle_image.data == nullptr);
 }
 
-TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer power from its badge") {
+TEST_CASE("Juniper Perspective keeps a red sign with assist and separates footer power from its badge") {
     using namespace tesla_headup;
     Fixture fixture{parse({"simulator", "--waveshare"})};
     auto& canvas = fixture.display->canvas();
-    CHECK(canvas.select_layout(platform::DashboardLayout::RoadScene));
+    CHECK(canvas.select_layout(platform::DashboardLayout::Perspective));
     static std::uint32_t clock = 0;
     clock = 0;
     lv_tick_set_cb([] { return clock; });
@@ -252,6 +255,9 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
     fixture.display->refresh();
     CHECK(fixture.pixels() != regen); // Moving lanes retain the current speed.
     const auto parked = render(-500, "P"); // Park suppresses even a nonzero stale power value.
+    for (int y = 0; y < 140; ++y)
+        for (int x = 500; x < 600; ++x)
+            CHECK_EQ(parked[y * 600 + x], 0); // The speed-limit sign is hidden too.
     for (int y = 318; y < 327; ++y)
         for (int x = 150; x < 450; ++x)
             CHECK_EQ(parked[y * 600 + x], 0);
@@ -277,14 +283,14 @@ TEST_CASE("Juniper Road Scene keeps a red sign with assist and separates footer 
     CHECK(speed_visible);
 }
 
-TEST_CASE("Road Scene reversing moves lane markings back by the travelled distance") {
+TEST_CASE("Perspective reversing moves lane markings back by the travelled distance") {
     using namespace tesla_headup;
     Fixture fixture;
     static std::uint32_t clock = 0;
     clock = 0;
     lv_tick_set_cb([] { return clock; });
     auto& canvas = fixture.display->canvas();
-    CHECK(canvas.select_layout(platform::DashboardLayout::RoadScene));
+    CHECK(canvas.select_layout(platform::DashboardLayout::Perspective));
     const auto render = [&](std::string_view gear) {
         canvas.begin_frame();
         canvas.draw_text({.text="75", .role=application::TextRole::PrimaryValue});
@@ -317,7 +323,7 @@ TEST_CASE("Both HUDs render CAN NONE as a striped sign and hide only unknown") {
     using namespace tesla_headup;
     for (const bool road : {false, true}) {
         PreviewOptions options;
-        options.preview_road_scene = road;
+        options.preview_perspective = road;
         Fixture fixture{options};
         application::TelemetryStore telemetry;
         application::SpeedLimitIndicator feature;
@@ -378,15 +384,15 @@ TEST_CASE("Both HUDs render CAN NONE as a striped sign and hide only unknown") {
     }
 }
 
-TEST_CASE("Road Scene centers Autopilot above the speed unit as digit widths change") {
+TEST_CASE("Perspective centers Autopilot above the speed unit as digit widths change") {
     using namespace tesla_headup;
     Fixture fixture;
-    CHECK(fixture.display->canvas().select_layout(platform::DashboardLayout::RoadScene));
+    CHECK(fixture.display->canvas().select_layout(platform::DashboardLayout::Perspective));
     for (const auto speed : {"0", "75", "130", "400"}) {
         draw(*fixture.display, speed);
         const auto find = [&](auto&& self, lv_obj_t* object, bool badge) -> lv_obj_t* {
             if (badge && lv_obj_check_type(object, &lv_image_class) &&
-                lv_image_get_src(object) == &platform::assets::autopilot_road_scene_image)
+                lv_image_get_src(object) == &platform::assets::autopilot_perspective_image)
                 return object;
             if (!badge && lv_obj_check_type(object, &lv_label_class) &&
                 std::string_view{lv_label_get_text(object)} == "km/h")
@@ -411,7 +417,7 @@ TEST_CASE("Waveshare road motion flushes lane regions instead of the whole panel
     using namespace tesla_headup;
     Fixture fixture{parse({"simulator", "--waveshare"})};
     auto& canvas = fixture.display->canvas();
-    CHECK(canvas.select_layout(platform::DashboardLayout::RoadScene));
+    CHECK(canvas.select_layout(platform::DashboardLayout::Perspective));
     static std::uint32_t clock = 0;
     clock = 0;
     lv_tick_set_cb([] { return clock; });
@@ -448,7 +454,7 @@ TEST_CASE("Waveshare road motion flushes lane regions instead of the whole panel
 TEST_CASE("Moving road dashes reveal a fixed lane silhouette at every phase") {
     using namespace tesla_headup;
     Fixture fixture;
-    CHECK(fixture.display->canvas().select_layout(platform::DashboardLayout::RoadScene));
+    CHECK(fixture.display->canvas().select_layout(platform::DashboardLayout::Perspective));
     static std::uint32_t clock = 0;
     clock = 0;
     lv_tick_set_cb([] { return clock; });
@@ -483,7 +489,7 @@ TEST_CASE("Both HUDs orbit every four minutes with black edges through optical c
         {1,1}, {0,2}, {-1,1}, {-2,0}, {-1,-1}, {0,-2}, {1,-1}, {2,0}}};
     for (const bool road : {false, true}) for (const bool corrected : {false, true}) {
         PreviewOptions options;
-        options.preview_road_scene = road;
+        options.preview_perspective = road;
         options.optical_correction = corrected;
         Fixture fixture{options};
         static std::uint32_t clock = 0;
@@ -491,10 +497,10 @@ TEST_CASE("Both HUDs orbit every four minutes with black edges through optical c
         lv_tick_set_cb([] { return clock; });
         // Recreate the layout under the deterministic clock. SDL's real tick
         // was in use when the fixture first created its timers.
-        CHECK(fixture.display->canvas().select_layout(road ? platform::DashboardLayout::TrueHud
-                                                           : platform::DashboardLayout::RoadScene));
-        CHECK(fixture.display->canvas().select_layout(road ? platform::DashboardLayout::RoadScene
-                                                           : platform::DashboardLayout::TrueHud));
+        CHECK(fixture.display->canvas().select_layout(road ? platform::DashboardLayout::Minimalistic
+                                                           : platform::DashboardLayout::Perspective));
+        CHECK(fixture.display->canvas().select_layout(road ? platform::DashboardLayout::Perspective
+                                                           : platform::DashboardLayout::Minimalistic));
         draw(*fixture.display, "0"); // Stationary scene isolates the orbit timer.
         auto* content = lv_obj_get_child(lv_display_get_screen_active(lv_display_get_default()), 0);
         CHECK_EQ(lv_obj_get_x(content), 0);
@@ -525,7 +531,7 @@ TEST_CASE("Both HUDs retain unchanged complete telemetry and clear missing outpu
     using namespace tesla_headup;
     for (const bool road : {false, true}) {
         PreviewOptions options;
-        options.preview_road_scene = road;
+        options.preview_perspective = road;
         Fixture fixture{options};
         auto& canvas = fixture.display->canvas();
         const auto render = [&](bool complete) {
@@ -573,7 +579,7 @@ TEST_CASE("Both HUDs retain unchanged complete telemetry and clear missing outpu
 TEST_CASE("Both HUD backgrounds use exact RGB565 zero in direct and mirrored output") {
     for (const bool road : {false, true}) {
         PreviewOptions options;
-        options.preview_road_scene = road;
+        options.preview_perspective = road;
         Fixture fixture{options};
         draw(*fixture.display, "75");
         for (const bool mirrored : {false, true}) {

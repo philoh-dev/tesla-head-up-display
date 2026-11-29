@@ -240,7 +240,7 @@ int main(int argument_count, char** arguments) {
         return 1;
     }
     if (has_argument(argument_count, arguments, "--help")) {
-        std::puts("Waveshare 600x450 simulator: --direct-view --preview-road-scene\n"
+        std::puts("Waveshare 600x450 simulator: --direct-view --preview-minimalistic --preview-perspective\n"
                   "--calibration-grid: full-panel optical reference pattern\n"
                   "--optical-correction: provisional bench profile (validation required)\n"
                   "--screenshot output.bmp --smoke-test --preview-speed 0..400 --preview-speed-limit 1..150\n"

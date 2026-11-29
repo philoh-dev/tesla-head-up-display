@@ -57,9 +57,9 @@ protected:
 };
 
 
-class LvglTrueHudCanvas final : public LvglLayoutCanvas {
+class LvglMinimalisticCanvas final : public LvglLayoutCanvas {
 public:
-    ~LvglTrueHudCanvas() override;
+    ~LvglMinimalisticCanvas() override;
     bool initialize(lv_display_t& display) noexcept override;
     bool ready() const noexcept override;
     void shutdown() noexcept override;
@@ -77,9 +77,9 @@ private:
     bool autopilot_active_{false};
 };
 
-class LvglRoadSceneCanvas final : public LvglLayoutCanvas {
+class LvglPerspectiveCanvas final : public LvglLayoutCanvas {
 public:
-    ~LvglRoadSceneCanvas() override;
+    ~LvglPerspectiveCanvas() override;
     bool initialize(lv_display_t& display) noexcept override;
     bool ready() const noexcept override;
     void shutdown() noexcept override;

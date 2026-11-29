@@ -4,7 +4,7 @@ Build, size-check and flash Tesla Head-Up Display on Waveshare ESP32-S3-Touch-AM
 .EXAMPLE
 .\scripts\flash.ps1 COM3
 .EXAMPLE
-.\scripts\flash.ps1 COM3 -Layout road_scene -NoMonitor
+.\scripts\flash.ps1 COM3 -Layout perspective -NoMonitor
 .EXAMPLE
 .\scripts\flash.ps1 -Mode display_self_test -DryRun
 #>
@@ -14,8 +14,8 @@ param(
     [string]$Port,
     [ValidateSet('waveshare_241_v2')]
     [string]$Board = 'waveshare_241_v2',
-    [ValidateSet('true_hud', 'road_scene')]
-    [string]$Layout = 'true_hud',
+    [ValidateSet('minimalistic', 'perspective')]
+    [string]$Layout = 'minimalistic',
     [ValidateSet('normal', 'demo', 'display_self_test', 'optical_calibration')]
     [string]$Mode = 'normal',
     [ValidateRange(115200, 2000000)]

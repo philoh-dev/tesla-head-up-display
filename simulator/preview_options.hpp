@@ -3,8 +3,8 @@
 #include <string_view>
 namespace tesla_headup::simulator {
 struct PreviewOptions {
-    bool preview_road_scene{false};
-    bool preview_true_hud{false};
+    bool preview_perspective{false};
+    bool preview_minimalistic{false};
     bool calibration_grid{false};
     bool optical_correction{false};
     bool preview_no_speed_limit{false};
@@ -18,8 +18,8 @@ struct PreviewOptions {
         for (int index = 1; index < count; ++index) {
             const std::string_view arg{args[index]};
             if (arg == "--screenshot" && index + 1 < count) { ++index; }
-            else if (arg == "--preview-road-scene") options.preview_road_scene = true;
-            else if (arg == "--preview-true-hud") options.preview_true_hud = true;
+            else if (arg == "--preview-perspective") options.preview_perspective = true;
+            else if (arg == "--preview-minimalistic") options.preview_minimalistic = true;
             else if (arg == "--calibration-grid") options.calibration_grid = true;
             else if (arg == "--optical-correction") options.optical_correction = true;
             else if (arg == "--preview-no-speed-limit") options.preview_no_speed_limit = true;

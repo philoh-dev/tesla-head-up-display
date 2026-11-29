@@ -1,7 +1,7 @@
 # Project-created dashboard indicators
 
-Both supported canvases use the turn arrows. `true_hud` adds compact blind-spot
-icons; `road_scene` uses adjacent-vehicle sprites and an Autopilot badge. Neither
+Both supported canvases use the turn arrows. `minimalistic` adds compact blind-spot
+icons; `perspective` uses adjacent-vehicle sprites and an Autopilot badge. Neither
 canvas includes exterior-light indicators.
 
 These arrows are independently authored geometric vector assets for
@@ -24,7 +24,7 @@ The right PNG is mirrored from the finished left PNG for exact pixel symmetry.
 Both final images are 32 x 30 RGBA with the established green `#35D774`,
 transparent surroundings and antialiased edges. The existing LVGL image symbols,
 positioning and bright/dim blink behavior remain compatible. Both layouts use
-these final-size descriptors without runtime SVG rendering; Road Scene scales individual arrows to fit the panel.
+these final-size descriptors without runtime SVG rendering; Perspective scales individual arrows to fit the panel.
 
 From the repository root:
 
@@ -41,7 +41,7 @@ manual-sourced turn-arrow PNGs and legacy simulator bitmap have been removed.
 
 ## Autopilot artwork
 
-Road Scene uses the approved 44×43 badge in
+Perspective uses the approved 44×43 badge in
 `assets/vehicles/juniper-stealth-grey`, imported with the Rive artwork.
 
 ## Blind-spot artwork
@@ -52,9 +52,9 @@ horizontal reflection of the left. White indicates occupancy; the matching
 `-warning.svg` variants use red `#FF453A` for occupancy with that turn signal
 active. Clear blind spots should hide the icon.
 
-Transparent antialiased 40 x 40 PNG exports are in `prepared/`. The `true_hud`
+Transparent antialiased 40 x 40 PNG exports are in `prepared/`. The `minimalistic`
 canvas renders each icon between its turn arrow and battery/gear corner.
-The white images are stored in `true_hud_indicator_images.cpp`; LVGL recolors
+The white images are stored in `minimalistic_indicator_images.cpp`; LVGL recolors
 only the occupied side with active turn intent to warning red. Dark blink
 phases retain that warning. Clear or stale occupancy hides the icon. `generate_indicator_images.py` regenerates and
 checks the descriptors, and no runtime scaling is used. The preparation script rasterizes the canonical

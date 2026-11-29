@@ -30,9 +30,9 @@ def main():
         for name in FILES:
             shutil.copyfile(approved / name, source / name)
     derivatives = [
-        ('myj-sg-elevated-rear.png', 'road-scene-vehicle-wide.png', (88, 108), False),
-        ('park.png', 'road-scene-park-wide.png', (410, 260), False),
-        ('autopilot-road-scene-wide.png', 'autopilot-road-scene-wide.png', (44, 43), False),
+        ('myj-sg-elevated-rear.png', 'perspective-vehicle-wide.png', (88, 108), False),
+        ('park.png', 'perspective-park-wide.png', (410, 260), False),
+        ('autopilot-road-scene-wide.png', 'autopilot-perspective-wide.png', (44, 43), False),
     ]
     for warning, paint in ((False, 'grey'), (True, 'red')):
         for side in ('left', 'right'):

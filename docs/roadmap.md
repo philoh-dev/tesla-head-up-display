@@ -42,10 +42,10 @@ speed as current.
 - [x] Add modular left, right, and hazard-warning indicator visuals.
 - [x] Remove unused exterior-light telemetry, decoders and indicators pending
   DashKit support.
-- [x] Add True HUD and Road Scene with touch switching and configurable initial layout.
+- [x] Add Minimalistic and Perspective with touch switching and configurable initial layout.
 - Add adaptive-cruise status and set speed where available.
 - [x] Add freshness-aware fused speed-limit decoding and presentation.
-- [x] Decode battery electrical state and power limits and drive the road-scene
+- [x] Decode battery electrical state and power limits and drive the perspective
   power/recuperation rail through freshness-aware presentation.
 - [x] Add persistent unit, projection, brightness, and feature settings.
 

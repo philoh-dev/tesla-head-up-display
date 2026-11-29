@@ -6,16 +6,16 @@ option(TESLA_HEADUP_BUILD_TESTS "Build host-side tests" ON)
 option(TESLA_HEADUP_BUILD_SIMULATOR "Build the SDL dashboard simulator" OFF)
 set(
     TESLA_HEADUP_DASHBOARD_LAYOUT
-    "true_hud"
+    "minimalistic"
     CACHE STRING
-    "Initial simulator HUD (both true_hud and road_scene are included)"
+    "Initial simulator HUD (both minimalistic and perspective are included)"
 )
 set_property(
     CACHE TESLA_HEADUP_DASHBOARD_LAYOUT
-    PROPERTY STRINGS true_hud road_scene
+    PROPERTY STRINGS minimalistic perspective
 )
-if(NOT TESLA_HEADUP_DASHBOARD_LAYOUT STREQUAL "road_scene" AND
-   NOT TESLA_HEADUP_DASHBOARD_LAYOUT STREQUAL "true_hud")
+if(NOT TESLA_HEADUP_DASHBOARD_LAYOUT STREQUAL "perspective" AND
+   NOT TESLA_HEADUP_DASHBOARD_LAYOUT STREQUAL "minimalistic")
     message(
         FATAL_ERROR
         "Unknown TESLA_HEADUP_DASHBOARD_LAYOUT: ${TESLA_HEADUP_DASHBOARD_LAYOUT}"

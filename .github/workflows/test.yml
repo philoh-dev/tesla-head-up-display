@@ -62,10 +62,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layout: [true_hud, road_scene]
+        layout: [minimalistic, perspective]
         mode: [normal, demo, display_self_test]
         include:
-          - layout: true_hud
+          - layout: minimalistic
             mode: optical_calibration
             optical_correction: "ON"
 
@@ -103,8 +103,8 @@ jobs:
       fail-fast: false
       matrix:
         layout:
-          - road_scene
-          - true_hud
+          - perspective
+          - minimalistic
 
     steps:
       - name: Check out repository

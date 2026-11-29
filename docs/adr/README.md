@@ -8,7 +8,7 @@ See the [current dashboard guide](../dashboard.md) and [screenshot catalog](../i
 for the latest visual behavior. Typography, lane-warning colors, dash spacing,
 and artwork refinements are maintained there without rewriting accepted ADRs.
 
-The supported canvases are `true_hud` (default) and `road_scene`. Their current
+The supported canvases are `minimalistic` (default) and `perspective`. Their current
 selection, flashing workflow and asset ownership are documented in the
 [project README](../../README.md). The legacy canvas is no longer a build option.
 
@@ -33,7 +33,7 @@ selection, flashing workflow and asset ownership are documented in the
 | [0008](0008-compose-dashboard-from-replaceable-features.md) | Accepted | Compose the dashboard from replaceable features |
 | [0009](0009-persist-settings-in-nvs.md) | Accepted | Persist validated settings behind a storage port |
 | [0010](0010-compose-rgb-output-in-psram.md) | Superseded | Compose RGB output in PSRAM without changing dashboard geometry |
-| [0011](0011-render-native-road-scene-with-lossless-assets.md) | Accepted | Native road-scene geometry and initialization-only lossless assets |
+| [0011](0011-render-native-perspective-with-lossless-assets.md) | Accepted | Native perspective geometry and initialization-only lossless assets |
 
 ## Creating an ADR
 

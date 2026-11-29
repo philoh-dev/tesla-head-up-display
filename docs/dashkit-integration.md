@@ -218,7 +218,7 @@ is disabled by default because logs can contain vehicle-specific information.
 
 ## Battery power and recuperation
 
-The road-scene rail follows DashPilot Vanilla's battery-power calculation:
+The perspective rail follows DashPilot Vanilla's battery-power calculation:
 `power_kW = voltage_V * current_A / 1000`. Positive power is normalized against
 available discharge power; negative power against available recuperation power.
 Tesla Head-Up Display requires the applicable directional limit to be positive, so a zero
@@ -267,7 +267,7 @@ these inputs.
 
 ## Battery state of charge
 
-The road scene's battery percentage uses DashPilot Vanilla's usable-energy
+The perspective's battery percentage uses DashPilot Vanilla's usable-energy
 inputs, not the phone battery and not an invented direct SOC field:
 `floor(100 * (remaining - buffer) / (full - buffer))`, clamped to 0–100.
 Unlike the pinned Vanilla implementation's `Math.round`, Tesla Head-Up Display deliberately
@@ -304,7 +304,7 @@ not a claim of verified equality with Tesla's displayed percentage.
 The bounded decoder feeds independent telemetry slots, `BatteryChargePresenter`,
 and `BatteryChargeIndicator` through the normal scheduler. It cannot enable a
 disabled feature. No new persisted preference/schema is introduced. Both
-road-scene sizes draw it in the left footer when connection/data status is healthy;
+perspective sizes draw it in the left footer when connection/data status is healthy;
 otherwise status text takes precedence. Minimal deliberately omits it.
 
 ## Licensing

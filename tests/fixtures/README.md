@@ -27,15 +27,15 @@ The separate `tests/unit/power_pipeline_test.cpp` builds synthetic bus-1 BMS
 packets for power use and recuperation, including complete parser-to-presenter
 replay, malformed-batch rejection, and freshness expiry.
 
-Road-scene color and geometry checks live in
+Perspective color and geometry checks live in
 [`lvgl_dashboard_canvas_test.cpp`](../integration/lvgl_dashboard_canvas_test.cpp).
 They cover both display sizes, left/right occupancy and signals, Autopilot
 priority, dim blink phases, and non-overlapping perspective dashes through
 Drive/Reverse animation cycles. The [README screenshots](../../docs/images/README.md)
 use the simulator's deterministic preview inputs; they are not packet captures.
 
-The default `true_hud` canvas has separate checks in
-[`lvgl_true_hud_dashboard_canvas_test.cpp`](../integration/lvgl_true_hud_dashboard_canvas_test.cpp),
+The default `minimalistic` canvas has separate checks in
+[`lvgl_minimalistic_dashboard_canvas_test.cpp`](../integration/lvgl_minimalistic_dashboard_canvas_test.cpp),
 including centered speed/unit placement, stable vertical alignment, sign
 padding, footer sizing, and independent blind-spot warnings through blink phases.
 Exterior-light telemetry is not part of these fixtures or either canvas;

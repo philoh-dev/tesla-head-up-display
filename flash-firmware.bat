@@ -10,8 +10,8 @@ if not "%~1"=="" set "PORT_OPTION=-p %~1"
 pushd "%~dp0firmware"
 if errorlevel 1 goto firmware_missing
 
-echo Building and flashing the Tesla Head-Up Display road-scene firmware...
-idf.py -B build-road-scene-firmware %PORT_OPTION% -DIDF_TARGET=esp32s3 -DSDKCONFIG=sdkconfig.road-scene -DTESLA_HEADUP_DASHBOARD_LAYOUT=road_scene -DTESLA_HEADUP_FIRMWARE_MODE=normal build flash monitor
+echo Building and flashing the Tesla Head-Up Display perspective firmware...
+idf.py -B build-perspective-firmware %PORT_OPTION% -DIDF_TARGET=esp32s3 -DSDKCONFIG=sdkconfig.perspective -DTESLA_HEADUP_DASHBOARD_LAYOUT=perspective -DTESLA_HEADUP_FIRMWARE_MODE=normal build flash monitor
 set "RESULT=%ERRORLEVEL%"
 
 popd

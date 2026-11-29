@@ -3,7 +3,7 @@
 
 #define LV_COLOR_DEPTH 16
 #define LV_USE_OS LV_OS_NONE
-// Match the firmware heap allocator: transformed Road Scene layers exceed
+// Match the firmware heap allocator: transformed Perspective layers exceed
 // LVGL's default 64 KiB built-in pool.
 #define LV_USE_STDLIB_MALLOC LV_STDLIB_CLIB
 

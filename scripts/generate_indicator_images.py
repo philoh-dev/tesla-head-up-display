@@ -21,7 +21,7 @@ COMMON_OUTPUT_FILE = (
     / "assets"
     / "indicator_images.cpp"
 )
-ROAD_SCENE_OUTPUT_FILE = COMMON_OUTPUT_FILE.with_name("road_scene_images.cpp")
+PERSPECTIVE_OUTPUT_FILE = COMMON_OUTPUT_FILE.with_name("perspective_images.cpp")
 
 
 @dataclass(frozen=True)
@@ -38,16 +38,16 @@ INDICATORS = (
     Indicator("turn-right.png", "turn_right_image", 32, 30, PROJECT_ICON_DIRECTORY),
 )
 
-TRUE_HUD_INDICATORS = (
+MINIMALISTIC_INDICATORS = (
     Indicator("blind-spot-left.png", "hud_blind_spot_left_image", 40, 40),
     Indicator("blind-spot-right.png", "hud_blind_spot_right_image", 40, 40),
 )
 
 JUNIPER_DIRECTORY = PROJECT_ROOT / "assets/vehicles/juniper-stealth-grey/prepared"
-ROAD_SCENE_INDICATORS = (
-    Indicator("road-scene-vehicle-wide.png", "road_scene_vehicle_image", 88, 108, JUNIPER_DIRECTORY),
-    Indicator("road-scene-park-wide.png", "road_scene_park_image", 410, 260, JUNIPER_DIRECTORY),
-    Indicator("autopilot-road-scene-wide.png", "autopilot_road_scene_image", 44, 43, JUNIPER_DIRECTORY),
+PERSPECTIVE_INDICATORS = (
+    Indicator("perspective-vehicle-wide.png", "perspective_vehicle_image", 88, 108, JUNIPER_DIRECTORY),
+    Indicator("perspective-park-wide.png", "perspective_park_image", 410, 260, JUNIPER_DIRECTORY),
+    Indicator("autopilot-perspective-wide.png", "autopilot_perspective_image", 44, 43, JUNIPER_DIRECTORY),
 ) + tuple(Indicator(f"blind-spot-{side}{suffix}-wide.png", f"blind_spot_{side}{suffix.replace('-', '_')}_image",
                     90, 97, JUNIPER_DIRECTORY)
           for side in ("left", "right") for suffix in ("", "-grey"))
@@ -156,8 +156,8 @@ def generate_source(indicators: tuple[Indicator, ...], compressed: bool = False)
     if compressed:
         sections.extend(("namespace {", "unsigned image_users = 0;",
                          "PreparedImageStorage stored_images[] = {", *storage, "};", "}",
-                         f"bool retain_road_scene_images() noexcept {{ return retain_images(stored_images, image_users); }}",
-                         f"void release_road_scene_images() noexcept {{ release_images(stored_images, image_users); }}"))
+                         f"bool retain_perspective_images() noexcept {{ return retain_images(stored_images, image_users); }}",
+                         f"void release_perspective_images() noexcept {{ release_images(stored_images, image_users); }}"))
     sections.append("}  // namespace tesla_headup::platform::assets")
     sections.append("")
     return "\n".join(sections)
@@ -173,9 +173,9 @@ def main() -> int:
     arguments = parser.parse_args()
     generated_outputs = (
         (COMMON_OUTPUT_FILE, generate_source(INDICATORS)),
-        (COMMON_OUTPUT_FILE.with_name("true_hud_indicator_images.cpp"),
-         generate_source(TRUE_HUD_INDICATORS)),
-        (ROAD_SCENE_OUTPUT_FILE, generate_source(ROAD_SCENE_INDICATORS, compressed=True)),
+        (COMMON_OUTPUT_FILE.with_name("minimalistic_indicator_images.cpp"),
+         generate_source(MINIMALISTIC_INDICATORS)),
+        (PERSPECTIVE_OUTPUT_FILE, generate_source(PERSPECTIVE_INDICATORS, compressed=True)),
     )
 
     if arguments.check:

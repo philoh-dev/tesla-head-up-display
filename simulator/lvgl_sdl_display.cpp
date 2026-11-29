@@ -21,8 +21,8 @@ LvglSdlDisplay::LvglSdlDisplay(SDL_Renderer& renderer, PreviewOptions options)
     lv_display_set_flush_cb(display_, flush);
     lv_display_set_buffers(display_, draw_buffer_.data(), nullptr, sizeof(draw_buffer_), LV_DISPLAY_RENDER_MODE_PARTIAL);
     if (!canvas_.initialize(*display_)) { lv_display_delete(display_); display_ = nullptr; }
-    else if (options.preview_road_scene) (void)canvas_.select_layout(platform::DashboardLayout::RoadScene);
-    else if (options.preview_true_hud) (void)canvas_.select_layout(platform::DashboardLayout::TrueHud);
+    else if (options.preview_perspective) (void)canvas_.select_layout(platform::DashboardLayout::Perspective);
+    else if (options.preview_minimalistic) (void)canvas_.select_layout(platform::DashboardLayout::Minimalistic);
     if (display_ && options.calibration_grid && !platform::create_optical_calibration_grid(*display_)) {
         canvas_.shutdown();
         lv_display_delete(display_);

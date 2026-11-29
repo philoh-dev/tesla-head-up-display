@@ -34,6 +34,6 @@ path performs no dynamic allocation.
 
 Host tests verify centered metric and imperial speed output, enabling and
 disabling the feature, and replacement with a different visual implementation.
-Both compiled LVGL layouts are covered by simulator tests, and the road-scene
+Both compiled LVGL layouts are covered by simulator tests, and the perspective
 layout has rendered on the H619. On-device performance and long-running
 stability still require measured validation.

@@ -8,7 +8,7 @@
 
 namespace tesla_headup::platform {
 
-enum class DashboardLayout { TrueHud, RoadScene };
+enum class DashboardLayout { Minimalistic, Perspective };
 class LvglLayoutCanvas;
 
 // Stable output port while the active layout changes.
@@ -36,7 +36,7 @@ public:
 private:
     std::unique_ptr<LvglLayoutCanvas> active_;
     lv_display_t* display_{nullptr};
-    DashboardLayout layout_{DashboardLayout::TrueHud};
+    DashboardLayout layout_{DashboardLayout::Minimalistic};
     SwipeGesture swipe_{};
     bool layout_changed_{false};
 };

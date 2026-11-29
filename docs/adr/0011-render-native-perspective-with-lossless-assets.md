@@ -1,4 +1,4 @@
-# 0011: Render the native road scene with initialization-only lossless assets
+# 0011: Render the native perspective with initialization-only lossless assets
 
 - Status: Accepted
 - Date: 2026-10-16
@@ -13,8 +13,8 @@ is embedded uncompressed. Raising budgets or quantizing colors is not required.
 
 ## Decision
 
-Keep native road-scene geometry in the shared compile-time-selected canvas.
-Minimal and compact/LilyGO road scene retain 536×240 rendering. Keep ADR 0010's
+Keep native perspective geometry in the shared compile-time-selected canvas.
+Minimal and compact/LilyGO perspective retain 536×240 rendering. Keep ADR 0010's
 two-framebuffer ownership, bounce buffers and final-output mirroring unchanged.
 
 Store the native image set in deterministic lossless LZ4 blocks generated
@@ -23,7 +23,7 @@ RGB565A8 buffers allocated explicitly in ESP PSRAM (host heap in the simulator).
 The LVGL owner thread reference-counts these buffers across active canvases;
 delete widgets before releasing the final owner. A bounded decoder rejects
 malformed blocks and rolls back initialization on allocation/decode failure.
-The compact road scene uses the same initialization-only storage path for its
+The compact perspective uses the same initialization-only storage path for its
 enlarged 256×160 Park image (122,880 expanded PSRAM bytes); its other assets stay
 directly in flash. Minimal firmware does not link this path.
 

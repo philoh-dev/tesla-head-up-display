@@ -64,7 +64,7 @@ InkBounds ink_bounds(lv_obj_t* label) {
 void footer(lv_obj_t* label, lv_obj_t* root, bool right, int left_offset = 0) {
     lv_obj_update_layout(label);
     const auto ink = ink_bounds(label);
-    const int center_y = lv_obj_get_height(root) - inset - additional_bottom_margin - battery_icon_height / 2;
+    constexpr int center_y = footer_row_center_y;
     lv_obj_set_pos(label, right ? lv_obj_get_width(root) - inset - lv_obj_get_width(label) : inset + left_offset,
                    center_y - (ink.top + ink.bottom) / 2);
 }
@@ -82,9 +82,12 @@ lv_obj_t* box(lv_obj_t* parent, int x, int y, int width, int height,
 }
 } // namespace
 
-LvglTrueHudCanvas::~LvglTrueHudCanvas() { shutdown(); }
-void LvglTrueHudCanvas::shutdown() noexcept {
+LvglMinimalisticCanvas::~LvglMinimalisticCanvas() { shutdown(); }
+void LvglMinimalisticCanvas::shutdown() noexcept {
     pixel_orbit_.shutdown();
+    if (vehicle_assets_retained_) assets::release_perspective_images();
+    vehicle_assets_retained_ = false;
+    road_vehicle_ = nullptr;
     root_ = nullptr;
     speed_limit_sign_ = nullptr;
     battery_label_ = nullptr;
@@ -97,8 +100,11 @@ void LvglTrueHudCanvas::shutdown() noexcept {
     image_slots_.fill(nullptr);
     blind_spot_vehicle_slots_.fill(nullptr);
 }
-bool LvglTrueHudCanvas::initialize(lv_display_t& display) noexcept {
+bool LvglMinimalisticCanvas::initialize(lv_display_t& display) noexcept {
     if (ready()) return true;
+    shutdown();
+    if (!assets::retain_perspective_images()) return false;
+    vehicle_assets_retained_ = true;
     root_ = pixel_orbit_.initialize(display);
     if (root_ == nullptr) return false;
     speed_limit_sign_ = lv_obj_create(root_);
@@ -121,7 +127,7 @@ bool LvglTrueHudCanvas::initialize(lv_display_t& display) noexcept {
     hide(battery_label_);
     lv_obj_set_style_text_font(battery_label_, &tesla_headup_inter_medium_18, 0);
     lv_obj_set_style_text_color(battery_label_, lv_color_hex(foreground), 0);
-    // Retain the road_scene outline and colors with a taller 18 px body.
+    // Retain the perspective outline and colors with a taller 18 px body.
     battery_group_ = box(root_, 0, 0, 47, battery_icon_height, 0, 0);
     lv_obj_set_style_bg_opa(battery_group_, LV_OPA_TRANSP, 0);
     hide(battery_group_);
@@ -143,16 +149,27 @@ bool LvglTrueHudCanvas::initialize(lv_display_t& display) noexcept {
         hide(icon);
         lv_image_set_src(icon, side == 0 ? &assets::hud_blind_spot_left_image :
                                           &assets::hud_blind_spot_right_image);
-        lv_obj_align(icon, side == 0 ? LV_ALIGN_LEFT_MID : LV_ALIGN_RIGHT_MID,
-                     side == 0 ? inset : -inset, 6);
+        const int gap_top = inset + assets::turn_left_image.header.h;
+        constexpr int gap_bottom = footer_row_center_y - battery_icon_height / 2;
+        const int icon_y = (gap_top + gap_bottom - assets::hud_blind_spot_left_image.header.h) / 2;
+        lv_obj_align(icon, side == 0 ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT,
+                     side == 0 ? inset : -inset, icon_y);
     }
+    road_vehicle_ = lv_image_create(root_);
+    if (road_vehicle_ == nullptr) return false;
+    lv_image_set_src(road_vehicle_, &assets::perspective_park_image);
+    lv_image_set_scale(road_vehicle_, 192);
+    // Match Perspective's parked-car center (300,195) and 75% asset scale.
+    lv_obj_align(road_vehicle_, LV_ALIGN_TOP_MID, 0,
+        195 - assets::perspective_park_image.header.h / 2);
+    hide(road_vehicle_);
     begin_frame();
     // Resolve the surface before selecting fonts in the first telemetry frame.
     lv_obj_update_layout(root_);
     return true;
 }
-bool LvglTrueHudCanvas::ready() const noexcept { return root_ != nullptr; }
-void LvglTrueHudCanvas::begin_frame() {
+bool LvglMinimalisticCanvas::ready() const noexcept { return root_ != nullptr; }
+void LvglMinimalisticCanvas::begin_frame() {
     text_drawn_.fill(false);
     vehicle_drawn_.fill(false);
     turn_signal_active_.fill(false);
@@ -160,7 +177,7 @@ void LvglTrueHudCanvas::begin_frame() {
     power_permille_ = 0;
 }
 
-void LvglTrueHudCanvas::draw_text(const application::TextElement& element) {
+void LvglMinimalisticCanvas::draw_text(const application::TextElement& element) {
     if (!ready()) return;
     const auto index = slot(element.role);
     text_drawn_[index] = true;
@@ -193,7 +210,7 @@ void LvglTrueHudCanvas::draw_text(const application::TextElement& element) {
         lv_obj_set_style_text_color(label, lv_color_hex(color), 0);
     show(label);
 }
-void LvglTrueHudCanvas::draw_symbol(const application::SymbolElement& element) {
+void LvglMinimalisticCanvas::draw_symbol(const application::SymbolElement& element) {
     if (!ready() || !element.visible) return;
     if (element.symbol == application::Symbol::Autopilot &&
         element.role == application::SymbolRole::Autopilot) {
@@ -215,7 +232,7 @@ void LvglTrueHudCanvas::draw_symbol(const application::SymbolElement& element) {
                  left ? inset : -inset, inset);
     show(image);
 }
-void LvglTrueHudCanvas::draw_battery(const application::BatteryChargeElement& element) {
+void LvglMinimalisticCanvas::draw_battery(const application::BatteryChargeElement& element) {
     if (!ready() || element.percent > 100) return;
     battery_drawn_ = true;
     std::array<char, 8> text{};
@@ -232,18 +249,18 @@ void LvglTrueHudCanvas::draw_battery(const application::BatteryChargeElement& el
     show(battery_group_);
     show(battery_label_);
 }
-void LvglTrueHudCanvas::draw_power(const application::PowerBarElement& element) {
+void LvglMinimalisticCanvas::draw_power(const application::PowerBarElement& element) {
     if (!ready()) return;
     power_permille_ = static_cast<std::int16_t>(
         std::clamp<std::int32_t>(element.permille, -1000, 1000));
 }
-void LvglTrueHudCanvas::draw_edge_gradient(const application::EdgeGradientElement& element) {
+void LvglMinimalisticCanvas::draw_edge_gradient(const application::EdgeGradientElement& element) {
     if (!ready()) return;
     const auto side = element.edge == application::DisplayEdge::Left ? 0 : 1;
     vehicle_drawn_[side] = true;
     show(blind_spot_vehicle_slots_[side]);
 }
-void LvglTrueHudCanvas::end_frame() {
+void LvglMinimalisticCanvas::end_frame() {
     if (!ready()) return;
     for (std::size_t index = 0; index < text_slots_.size(); ++index)
         if (!text_drawn_[index]) hide(text_slots_[index]);
@@ -254,6 +271,11 @@ void LvglTrueHudCanvas::end_frame() {
     if (parked) {
         hide(text_slots_[slot(application::TextRole::PrimaryValue)]);
         hide(text_slots_[slot(application::TextRole::Unit)]);
+        hide(text_slots_[slot(application::TextRole::SpeedLimit)]);
+        hide(speed_limit_sign_);
+        show(road_vehicle_);
+    } else {
+        hide(road_vehicle_);
     }
     if (!battery_drawn_) { hide(battery_label_); hide(battery_group_); }
     const auto border = lv_color_hex(lv_obj_has_state(speed_limit_sign_, LV_STATE_USER_1)
@@ -315,7 +337,7 @@ void LvglTrueHudCanvas::end_frame() {
         sign_y + (limit_diameter - limit_ink.top - limit_ink.bottom) / 2);
     footer(battery_label_, root_, false, 58);
     lv_obj_set_pos(battery_group_, inset,
-        lv_obj_get_height(root_) - inset - additional_bottom_margin - battery_icon_height);
+        footer_row_center_y - battery_icon_height / 2);
     footer(text_slots_[2], root_, true);
     footer(text_slots_[3], root_, true);
     // A connection warning takes precedence regardless of feature draw order.
@@ -330,8 +352,7 @@ void LvglTrueHudCanvas::end_frame() {
                               ? lv_obj_get_width(root_) - inset
                               : lv_obj_get_x(right_label)) - 16;
     const int half = std::max(0, (bar_right - bar_left) / 2);
-    const int bar_y = lv_obj_get_height(root_) - inset - additional_bottom_margin -
-                      battery_icon_height / 2 - power_bar_height / 2;
+    constexpr int bar_y = footer_row_center_y - power_bar_height / 2;
     lv_obj_set_pos(power_track_, bar_left, bar_y);
     lv_obj_set_width(power_track_, half * 2);
     if (parked || half < 8) hide(power_track_);

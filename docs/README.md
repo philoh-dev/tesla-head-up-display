@@ -1,7 +1,7 @@
 # Documentation
 
 The supported hardware is Waveshare ESP32-S3-Touch-AMOLED-2.41 Rev2.0.
-Both True HUD and Road Scene are available by horizontal swipe.
+Both Minimalistic and Perspective are available by horizontal swipe.
 
 | Guide | Purpose |
 | --- | --- |

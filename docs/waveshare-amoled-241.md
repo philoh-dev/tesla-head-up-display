@@ -1,11 +1,11 @@
 # Waveshare AMOLED 2.41
 
 The Waveshare ESP32-S3-Touch-AMOLED-2.41 adapter drives the RM690B0 over 40 MHz
-QSPI at 600×450 in landscape. It shares the True HUD canvas, telemetry and DashKit
-BLE client with both dashboard layouts. Both True HUD and Road Scene are included;
+QSPI at 600×450 in landscape. It shares the Minimalistic canvas, telemetry and DashKit
+BLE client with both dashboard layouts. Both Minimalistic and Perspective are included;
 swipe left or right with one finger to switch when you release it. The current
 telemetry remains available across switches. Both layouts add 50 pixels of
-bottom clearance. Road Scene's composition starts at the top, with its road
+bottom clearance. Perspective's composition starts at the top, with its road
 projection shortened to 256 pixels and a 95-pixel gap below the footer.
 Its Juniper Stealth Grey composition reuses the approved Rive-dashboard artwork,
 with fading perspective lanes, occupied outer boundaries and a footer power bar.
@@ -20,7 +20,7 @@ resampling and LVGL's full-panel fallback when its invalidation queue fills.
 The USB log reports rendering FPS, frame time and transfer traffic every five
 seconds. A repeatable on-board demo comparison measured 29–30 FPS while cruising
 (previously 24–25), 28 FPS through the turn (previously 20–21), and 28–30 FPS
-during braking. The optimized run kept Road Scene selected throughout. Rendering
+during braking. The optimized run kept Perspective selected throughout. Rendering
 handler time averaged 28–30 ms, including about 4 ms of transfer, with roughly
 46–54 KB sent per moving frame. Both layouts now skip unchanged widgets; identical
 complete telemetry causes no transfer in host checks. The road fade is cached,
@@ -79,7 +79,7 @@ not rendered. Both HUDs remain available by swiping.
 
 ```powershell
 ./scripts/flash.ps1 COM7 -Board waveshare_241_v2 -Mode display_self_test -NoMonitor
-./scripts/flash.ps1 COM6 -Board waveshare_241_v2 -Layout road_scene -Mode demo -NoMonitor
+./scripts/flash.ps1 COM6 -Board waveshare_241_v2 -Layout perspective -Mode demo -NoMonitor
 ```
 
 ## Simulator and preview
@@ -88,21 +88,21 @@ The SDL simulator uses the same LVGL layout and native 600×450 pixels.
 
 ```powershell
 ./scripts/simulate.ps1 --direct-view
-./scripts/simulate.ps1 --direct-view --preview-road-scene
-./scripts/simulate.ps1 --direct-view --preview-connected --preview-speed 88 --preview-speed-limit 100 --preview-right-turn-signal --preview-both-blind-spots --screenshot .cache/waveshare-true-hud.bmp
+./scripts/simulate.ps1 --direct-view --preview-perspective
+./scripts/simulate.ps1 --direct-view --preview-connected --preview-speed 88 --preview-speed-limit 100 --preview-right-turn-signal --preview-both-blind-spots --screenshot .cache/waveshare-minimalistic.bmp
 ```
 
 On Linux/macOS, use `./scripts/simulate.sh` with the same arguments.
 Omit `--direct-view` to preview the horizontally mirrored projector output.
 Screenshot mode renders once and exits. Interactive mode supports the existing
 telemetry controls. Drag left or right with the left mouse button to simulate a
-swipe on the Waveshare surface. `--preview-road-scene` starts on Road Scene.
+swipe on the Waveshare surface. `--preview-perspective` starts on Perspective.
 
-![True HUD on the Waveshare 600×450 surface](images/waveshare-true-hud.png)
+![Minimalistic on the Waveshare 600×450 surface](images/waveshare-minimalistic.png)
 
-![Road Scene on the Waveshare 600×450 surface](images/waveshare-road-scene.png)
+![Perspective on the Waveshare 600×450 surface](images/waveshare-perspective.png)
 
-![Juniper Park view on the Waveshare surface](images/waveshare-road-scene-park.png)
+![Juniper Park view on the Waveshare surface](images/waveshare-perspective-park.png)
 
 ## Mechanical stack
 

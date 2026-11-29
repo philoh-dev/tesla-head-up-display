@@ -15,7 +15,7 @@ generate the compressed RGB565A8 descriptors using
 preserves alpha, uses Lanczos resizing and mirrors the adjacent vehicle for the
 right lane. It does not recolor or synthesize artwork.
 
-Road Scene follows the Rive Juniper composition in reference 800×480
+Perspective follows the Rive Juniper composition in reference 800×480
 coordinates, mapped to native pixel positions on the Waveshare 600×450 surface.
 The composition starts at the top and leaves 95 pixels below the footer.
 Its road projection is compressed vertically to 256 pixels while sprite sizes

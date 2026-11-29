@@ -13,17 +13,17 @@ namespace {
 
 std::unique_ptr<LvglLayoutCanvas> make_layout(DashboardLayout layout) {
 
-    if (layout == DashboardLayout::RoadScene)
-        return std::unique_ptr<LvglLayoutCanvas>{new (std::nothrow) LvglRoadSceneCanvas};
-    return std::unique_ptr<LvglLayoutCanvas>{new (std::nothrow) LvglTrueHudCanvas};
+    if (layout == DashboardLayout::Perspective)
+        return std::unique_ptr<LvglLayoutCanvas>{new (std::nothrow) LvglPerspectiveCanvas};
+    return std::unique_ptr<LvglLayoutCanvas>{new (std::nothrow) LvglMinimalisticCanvas};
 
 }
 
 }  // namespace
 
 LvglDashboardCanvas::LvglDashboardCanvas() {
-#if CONFIG_TESLA_HEADUP_DASHBOARD_LAYOUT_ROAD_SCENE || defined(TESLA_HEADUP_DASHBOARD_LAYOUT_ROAD_SCENE)
-    layout_ = DashboardLayout::RoadScene;
+#if CONFIG_TESLA_HEADUP_DASHBOARD_LAYOUT_PERSPECTIVE || defined(TESLA_HEADUP_DASHBOARD_LAYOUT_PERSPECTIVE)
+    layout_ = DashboardLayout::Perspective;
 #endif
 }
 LvglDashboardCanvas::~LvglDashboardCanvas() { shutdown(); }
@@ -62,8 +62,8 @@ bool LvglDashboardCanvas::touch(unsigned points, int x, int y, std::uint32_t now
     if (!ready() || lv_display_get_horizontal_resolution(display_) != 600 ||
         lv_display_get_vertical_resolution(display_) != 450) return false;
     if (!swipe_.update(points, x, y, now)) return false;
-    return select_layout(layout_ == DashboardLayout::TrueHud
-        ? DashboardLayout::RoadScene : DashboardLayout::TrueHud);
+    return select_layout(layout_ == DashboardLayout::Minimalistic
+        ? DashboardLayout::Perspective : DashboardLayout::Minimalistic);
 }
 
 bool LvglDashboardCanvas::take_layout_changed() noexcept {

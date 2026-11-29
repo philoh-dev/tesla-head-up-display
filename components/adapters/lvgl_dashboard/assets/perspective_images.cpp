@@ -26,7 +26,7 @@ constexpr lv_image_dsc_t make_descriptor(
     return descriptor;
 }
 
-alignas(4) constexpr std::uint8_t road_scene_vehicle_image_data[] = {
+alignas(4) constexpr std::uint8_t perspective_vehicle_image_data[] = {
     0x1f, 0x00, 0x01, 0x00, 0x14, 0xac, 0xef, 0x7b, 0xaa, 0x52, 0xe7, 0x39, 0xe7, 0x39, 0xef, 0x7b,
     0x31, 0x00, 0xa0, 0xe3, 0x18, 0x45, 0x21, 0x45, 0x29, 0x65, 0x29, 0x86, 0x31, 0x02, 0x00, 0x13,
     0x66, 0x0a, 0x00, 0x60, 0x66, 0x29, 0x86, 0x31, 0x66, 0x29, 0x06, 0x00, 0x11, 0x86, 0x1a, 0x00,
@@ -850,7 +850,7 @@ alignas(4) constexpr std::uint8_t road_scene_vehicle_image_data[] = {
     0x52, 0x45, 0x38, 0x20, 0x02, 0x00, 0x01, 0x00, 0x00,
 };
 
-alignas(4) constexpr std::uint8_t road_scene_park_image_data[] = {
+alignas(4) constexpr std::uint8_t perspective_park_image_data[] = {
     0x1f, 0x00, 0x01, 0x00, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x51,
     0x6e, 0xaa, 0x52, 0xe7, 0x39, 0xe7, 0x39, 0x5f, 0x0b, 0xfe, 0x35, 0xef, 0x53, 0x69, 0x42, 0x28,
     0x3a, 0xe8, 0x39, 0xc7, 0x31, 0xa7, 0x31, 0x87, 0x31, 0x66, 0x29, 0x86, 0x29, 0x65, 0x29, 0x45,
@@ -7609,7 +7609,7 @@ alignas(4) constexpr std::uint8_t road_scene_park_image_data[] = {
     0x00, 0x00, 0x00, 0x00,
 };
 
-alignas(4) constexpr std::uint8_t autopilot_road_scene_image_data[] = {
+alignas(4) constexpr std::uint8_t autopilot_perspective_image_data[] = {
     0x1f, 0x00, 0x01, 0x00, 0x0a, 0x6c, 0x1f, 0x00, 0xbf, 0x02, 0xff, 0x03, 0x23, 0x00, 0x5c, 0xff,
     0x03, 0xbf, 0x02, 0x1f, 0x15, 0x00, 0x0f, 0x10, 0x00, 0x16, 0x08, 0x52, 0x00, 0x62, 0x9f, 0x03,
     0xbf, 0x03, 0x9f, 0x03, 0x06, 0x00, 0x04, 0x41, 0x00, 0x00, 0x5e, 0x00, 0x04, 0x0c, 0x00, 0x0f,
@@ -10329,19 +10329,19 @@ alignas(4) constexpr std::uint8_t blind_spot_right_grey_image_data[] = {
 
 }  // namespace
 
-lv_image_dsc_t road_scene_vehicle_image = make_descriptor(
+lv_image_dsc_t perspective_vehicle_image = make_descriptor(
     nullptr,
     28512,
     88,
     108);
 
-lv_image_dsc_t road_scene_park_image = make_descriptor(
+lv_image_dsc_t perspective_park_image = make_descriptor(
     nullptr,
     319800,
     410,
     260);
 
-lv_image_dsc_t autopilot_road_scene_image = make_descriptor(
+lv_image_dsc_t autopilot_perspective_image = make_descriptor(
     nullptr,
     5676,
     44,
@@ -10374,15 +10374,15 @@ lv_image_dsc_t blind_spot_right_grey_image = make_descriptor(
 namespace {
 unsigned image_users = 0;
 PreparedImageStorage stored_images[] = {
-    {&road_scene_vehicle_image, road_scene_vehicle_image_data, 28512},
-    {&road_scene_park_image, road_scene_park_image_data, 319800},
-    {&autopilot_road_scene_image, autopilot_road_scene_image_data, 5676},
+    {&perspective_vehicle_image, perspective_vehicle_image_data, 28512},
+    {&perspective_park_image, perspective_park_image_data, 319800},
+    {&autopilot_perspective_image, autopilot_perspective_image_data, 5676},
     {&blind_spot_left_image, blind_spot_left_image_data, 26190},
     {&blind_spot_left_grey_image, blind_spot_left_grey_image_data, 26190},
     {&blind_spot_right_image, blind_spot_right_image_data, 26190},
     {&blind_spot_right_grey_image, blind_spot_right_grey_image_data, 26190},
 };
 }
-bool retain_road_scene_images() noexcept { return retain_images(stored_images, image_users); }
-void release_road_scene_images() noexcept { release_images(stored_images, image_users); }
+bool retain_perspective_images() noexcept { return retain_images(stored_images, image_users); }
+void release_perspective_images() noexcept { release_images(stored_images, image_users); }
 }  // namespace tesla_headup::platform::assets

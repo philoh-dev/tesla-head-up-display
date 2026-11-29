@@ -43,18 +43,18 @@ TEST_CASE("prepared image decoder keeps arbitrary malformed blocks within output
 }
 
 TEST_CASE("native assets initialize once share storage and release only the final owner") {
-    CHECK(retain_road_scene_images());
-    const auto* data = road_scene_park_image.data;
+    CHECK(retain_perspective_images());
+    const auto* data = perspective_park_image.data;
     CHECK(data != nullptr);
-    CHECK(retain_road_scene_images());
-    CHECK_EQ(road_scene_park_image.data, data);
-    release_road_scene_images();
-    CHECK_EQ(road_scene_park_image.data, data);
-    release_road_scene_images();
-    CHECK_EQ(road_scene_park_image.data, nullptr);
-    CHECK_EQ(autopilot_road_scene_image.data, nullptr);
-    CHECK(retain_road_scene_images());
-    release_road_scene_images();
+    CHECK(retain_perspective_images());
+    CHECK_EQ(perspective_park_image.data, data);
+    release_perspective_images();
+    CHECK_EQ(perspective_park_image.data, data);
+    release_perspective_images();
+    CHECK_EQ(perspective_park_image.data, nullptr);
+    CHECK_EQ(autopilot_perspective_image.data, nullptr);
+    CHECK(retain_perspective_images());
+    release_perspective_images();
     lv_image_dsc_t invalid{};
     const std::array<std::uint8_t, 3> bad{0, 0, 0};
     std::array images{PreparedImageStorage{&invalid, bad, 12}};

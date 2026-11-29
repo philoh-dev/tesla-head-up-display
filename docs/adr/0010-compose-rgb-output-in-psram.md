@@ -2,7 +2,7 @@
 
 - Status: Superseded
 - Date: 2026-10-15
-- Logical geometry updated by [0011](0011-render-native-road-scene-with-lossless-assets.md);
+- Logical geometry updated by [0011](0011-render-native-perspective-with-lossless-assets.md);
   buffer ownership and final composition remain in effect.
 
 ## Context

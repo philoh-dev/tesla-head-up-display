@@ -11,7 +11,7 @@ pushd "%~dp0firmware"
 if errorlevel 1 goto firmware_missing
 
 echo Building and flashing the mirrored Tesla Head-Up Display display self-test...
-idf.py -B build-display-self-test %PORT_OPTION% -DIDF_TARGET=esp32s3 -DSDKCONFIG=sdkconfig.display-self-test -DTESLA_HEADUP_DASHBOARD_LAYOUT=road_scene -DTESLA_HEADUP_FIRMWARE_MODE=display_self_test build flash monitor
+idf.py -B build-display-self-test %PORT_OPTION% -DIDF_TARGET=esp32s3 -DSDKCONFIG=sdkconfig.display-self-test -DTESLA_HEADUP_DASHBOARD_LAYOUT=perspective -DTESLA_HEADUP_FIRMWARE_MODE=display_self_test build flash monitor
 set "RESULT=%ERRORLEVEL%"
 
 popd

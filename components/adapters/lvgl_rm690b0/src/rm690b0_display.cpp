@@ -344,7 +344,7 @@ void Rm690b0Display::poll_touch() noexcept {
     // Swipe recognition uses physical coordinates, independent of HUD mirroring.
     if (canvas_.touch(points, native_y, 449 - native_x, now)) {
         ESP_LOGI(tag, "HUD layout: %s",
-            canvas_.layout() == DashboardLayout::RoadScene ? "road_scene" : "true_hud");
+            canvas_.layout() == DashboardLayout::Perspective ? "perspective" : "minimalistic");
     }
 }
 

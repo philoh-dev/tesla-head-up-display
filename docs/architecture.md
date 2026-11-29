@@ -97,8 +97,8 @@ Blind-spot freshness remains independently configured at 500 ms.
 Power utilization is derived only while both battery electrical state and
 available limits are fresh. Fixed-point domain arithmetic selects the
 directional limit, clamps utilization, and rejects unusable inputs. A power
-presenter updates the road-scene gauge through a semantic canvas primitive;
-the `true_hud` layout omits it.
+presenter updates the perspective gauge through a semantic canvas primitive;
+the `minimalistic` layout omits it.
 Measured voltage/current expires after 500 ms; the independent limit input has
 a bounded 1,500 ms delivery-tolerance deadline. Fresh current cannot revive an
 expired limit, and a retained limit cannot revive stale current.
