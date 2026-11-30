@@ -24,8 +24,17 @@ namespace {
 constexpr char tag[] = "waveshare_241";
 constexpr auto spi_host = SPI2_HOST;
 constexpr int buffer_lines = 20;
-constexpr std::size_t buffer_bytes = Rm690b0Display::logical_width * buffer_lines * 2;
+constexpr int buffer_pixels = Rm690b0Display::logical_width * buffer_lines;
+constexpr std::size_t buffer_bytes = buffer_pixels * sizeof(std::uint16_t);
 constexpr int expander_address = 0x20;
+
+constexpr int transfer_rows(int width) {
+    // Panel windows start on an even row and end on an odd row.
+    return (buffer_pixels / width) & ~1;
+}
+static_assert(transfer_rows(Rm690b0Display::logical_width) == buffer_lines);
+static_assert(transfer_rows(44) >= 236); // A full corrected lane fits in one window.
+static_assert(transfer_rows(376) == 30); // 31 rows fit in memory, but the panel needs pairs.
 
 std::uint32_t milliseconds() {
     return static_cast<std::uint32_t>(esp_timer_get_time() / 1000);
@@ -260,12 +269,13 @@ void Rm690b0Display::flush(
         if (last) {
             // Merge partial flushes first, avoiding a warp halo per 20-line chunk.
             for (const auto region : self->optical_dirty_.areas()) {
-                for (int y = region.y1; y <= region.y2; y += buffer_lines) {
-                    const int bottom = std::min(y+buffer_lines-1,region.y2);
+                const int rows = transfer_rows(region.x2 - region.x1 + 1);
+                for (int y = region.y1; y <= region.y2; y += rows) {
+                    const int bottom = std::min(y + rows - 1, region.y2);
                     const OpticalRect rect{region.x1,y,region.x2,bottom};
                     const bool rendered = self->optical_warp_->render(
                         {self->optical_frame_,logical_width*logical_height}, rect,
-                        {static_cast<std::uint16_t*>(self->buffer_),buffer_bytes/2});
+                        {static_cast<std::uint16_t*>(self->buffer_),buffer_pixels});
                     if (rendered) {
                         const lv_area_t output{rect.x1,rect.y1,rect.x2,rect.y2};
                         self->transmit_area(output,static_cast<std::uint8_t*>(self->buffer_));

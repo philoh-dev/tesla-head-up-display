@@ -66,7 +66,7 @@ bool VerticalOpticalWarp::render(std::span<const std::uint16_t> source, OpticalR
         const int row = sy >> 8;
         const auto a = source[row*width+x];
         const auto b = source[std::min(row+1,height-1)*width+x];
-        pixels[index++] = mix(a,b,static_cast<unsigned>(sy & 255));
+        pixels[index++] = a == b ? a : mix(a, b, static_cast<unsigned>(sy & 255));
     }
     return true;
 }
