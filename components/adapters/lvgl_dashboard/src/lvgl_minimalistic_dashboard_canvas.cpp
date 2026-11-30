@@ -6,15 +6,11 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdio>
 #include <cstdlib>
 
 namespace tesla_headup::platform {
 namespace {
-// Reserve the orbit's two pixels as well as the requested clear border.
-constexpr int inset = 35 + LvglPixelOrbit::maximum_offset;
 constexpr int limit_diameter = 72;
-constexpr int battery_icon_height = 18;
 constexpr int power_bar_height = 6;
 constexpr auto foreground = 0xFFFFFFU;
 constexpr auto secondary = 0xB8C1C5U;
@@ -33,52 +29,6 @@ std::size_t slot(application::TextRole role) {
     case application::TextRole::SpeedLimit: return 4;
     default: return 2;
     }
-}
-struct InkBounds { int top; int bottom; int left; int right; };
-InkBounds ink_bounds(const lv_font_t* font, std::string_view text) {
-    InkBounds bounds{font->line_height, 0, 0, 0};
-    int pen_x = 0;
-    bool has_ink = false;
-    for (std::size_t index = 0; index < text.size(); ++index) {
-        const auto character = static_cast<unsigned char>(text[index]);
-        const auto next = index + 1 < text.size() ? static_cast<unsigned char>(text[index + 1]) : 0;
-        lv_font_glyph_dsc_t glyph{};
-        if (!lv_font_get_glyph_dsc(font, &glyph, character, next)) continue;
-        if (glyph.box_h != 0) {
-            const int bottom = font->line_height - font->base_line - glyph.ofs_y;
-            bounds.top = std::min(bounds.top, bottom - glyph.box_h);
-            bounds.bottom = std::max(bounds.bottom, bottom);
-            const int left = pen_x + glyph.ofs_x;
-            bounds.left = has_ink ? std::min(bounds.left, left) : left;
-            bounds.right = std::max(bounds.right, left + glyph.box_w);
-            has_ink = true;
-        }
-        pen_x += glyph.adv_w;
-    }
-    return bounds;
-}
-InkBounds ink_bounds(lv_obj_t* label) {
-    return ink_bounds(lv_obj_get_style_text_font(label, LV_PART_MAIN),
-                      lv_label_get_text(label));
-}
-void footer(lv_obj_t* label, lv_obj_t* root, bool right, int left_offset = 0) {
-    lv_obj_update_layout(label);
-    const auto ink = ink_bounds(label);
-    constexpr int center_y = footer_row_center_y;
-    lv_obj_set_pos(label, right ? lv_obj_get_width(root) - inset - lv_obj_get_width(label) : inset + left_offset,
-                   center_y - (ink.top + ink.bottom) / 2);
-}
-lv_obj_t* box(lv_obj_t* parent, int x, int y, int width, int height,
-              std::uint32_t color, int radius) {
-    auto* object = lv_obj_create(parent);
-    lv_obj_remove_style_all(object);
-    lv_obj_remove_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_pos(object, x, y);
-    lv_obj_set_size(object, width, height);
-    lv_obj_set_style_bg_color(object, lv_color_hex(color), 0);
-    lv_obj_set_style_bg_opa(object, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(object, radius, 0);
-    return object;
 }
 } // namespace
 
@@ -123,18 +73,7 @@ bool LvglMinimalisticCanvas::initialize(lv_display_t& display) noexcept {
         lv_obj_set_style_text_color(label, lv_color_hex(foreground), 0);
     }
     hide(speed_limit_sign_);
-    battery_label_ = lv_label_create(root_);
-    hide(battery_label_);
-    lv_obj_set_style_text_font(battery_label_, &tesla_headup_inter_medium_18, 0);
-    lv_obj_set_style_text_color(battery_label_, lv_color_hex(foreground), 0);
-    // Retain the perspective outline and colors with a taller 18 px body.
-    battery_group_ = box(root_, 0, 0, 47, battery_icon_height, 0, 0);
-    lv_obj_set_style_bg_opa(battery_group_, LV_OPA_TRANSP, 0);
-    hide(battery_group_);
-    auto* body = box(battery_group_, 0, 0, 44, battery_icon_height, 0x7C8589, 2);
-    box(body, 2, 2, 40, battery_icon_height - 4, 0x252A2D, 1);
-    box(battery_group_, 44, 5, 3, 8, 0x7C8589, 1);
-    battery_fill_ = box(body, 2, 2, 40, battery_icon_height - 4, 0x5CBD68, 1);
+    if (!initialize_battery(root_)) return false;
     power_track_ = box(root_, 0, 0, 1, power_bar_height, 0x2B3236, 3);
     power_fill_ = box(power_track_, 0, 0, 1, power_bar_height, secondary, 0);
     hide(power_fill_);
@@ -232,23 +171,6 @@ void LvglMinimalisticCanvas::draw_symbol(const application::SymbolElement& eleme
                  left ? inset : -inset, inset);
     show(image);
 }
-void LvglMinimalisticCanvas::draw_battery(const application::BatteryChargeElement& element) {
-    if (!ready() || element.percent > 100) return;
-    battery_drawn_ = true;
-    std::array<char, 8> text{};
-    std::snprintf(text.data(), text.size(), "%u%%", static_cast<unsigned>(element.percent));
-    if (std::string_view{lv_label_get_text(battery_label_)} != text.data())
-        lv_label_set_text(battery_label_, text.data());
-    const int width = (40 * element.percent + 50) / 100;
-    lv_obj_set_width(battery_fill_, width);
-    const auto color = lv_color_hex(element.percent <= 20 ? 0xFFB000 : 0x5CBD68);
-    if (!lv_color_eq(lv_obj_get_style_bg_color(battery_fill_, 0), color))
-        lv_obj_set_style_bg_color(battery_fill_, color, 0);
-    if (width == 0) hide(battery_fill_);
-    else show(battery_fill_);
-    show(battery_group_);
-    show(battery_label_);
-}
 void LvglMinimalisticCanvas::draw_power(const application::PowerBarElement& element) {
     if (!ready()) return;
     power_permille_ = static_cast<std::int16_t>(
@@ -277,7 +199,7 @@ void LvglMinimalisticCanvas::end_frame() {
     } else {
         hide(road_vehicle_);
     }
-    if (!battery_drawn_) { hide(battery_label_); hide(battery_group_); }
+    if (!battery_drawn_) hide_battery();
     const auto border = lv_color_hex(lv_obj_has_state(speed_limit_sign_, LV_STATE_USER_1)
         ? 0x202020 : autopilot_active_ ? 0x0071FF : 0xE02020);
     if (!lv_color_eq(lv_obj_get_style_border_color(speed_limit_sign_, 0), border))
@@ -335,17 +257,18 @@ void LvglMinimalisticCanvas::end_frame() {
     lv_obj_set_pos(text_slots_[4],
         sign_x + (limit_diameter - limit_ink.left - limit_ink.right) / 2,
         sign_y + (limit_diameter - limit_ink.top - limit_ink.bottom) / 2);
-    footer(battery_label_, root_, false, 58);
-    lv_obj_set_pos(battery_group_, inset,
-        footer_row_center_y - battery_icon_height / 2);
-    footer(text_slots_[2], root_, true);
-    footer(text_slots_[3], root_, true);
+    for (auto* label : {text_slots_[2], text_slots_[3]}) {
+        lv_obj_update_layout(label);
+        const auto ink = ink_bounds(label);
+        lv_obj_set_pos(label, lv_obj_get_width(root_) - inset - lv_obj_get_width(label),
+                       footer_row_center_y - (ink.top + ink.bottom) / 2);
+    }
     // A connection warning takes precedence regardless of feature draw order.
     if (!lv_obj_has_flag(text_slots_[2], LV_OBJ_FLAG_HIDDEN)) hide(text_slots_[3]);
     lv_obj_update_layout(root_);
     // Reserve enough room for 100% so charge changes cannot shift the gauge.
     // A longer connection message shortens it rather than covering it.
-    const int bar_left = inset + 58 + 50 + 16;
+    const int bar_left = inset + battery_label_offset + 50 + 16;
     auto* right_label = !lv_obj_has_flag(text_slots_[2], LV_OBJ_FLAG_HIDDEN)
                             ? text_slots_[2] : text_slots_[3];
     const int bar_right = (lv_obj_has_flag(right_label, LV_OBJ_FLAG_HIDDEN)

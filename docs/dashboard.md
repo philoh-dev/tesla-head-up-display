@@ -43,8 +43,9 @@ unchanged. The footer starts at y=301 with height 54, leaving a 95-pixel bottom
 gap (the original 45 plus 50 additional pixels). Its power
 gauge stays 300 px wide and is 9 px tall, centered vertically with the battery
 percentage and gear row (panel y=322).
-Both layouts use white 18-pixel Inter Medium battery percentage text, centered
-by its visible glyphs on the footer row with the same icon-to-text spacing.
+Both layouts share the Minimalistic battery indicator at x=37, centered on the
+footer row. Its 44×18-pixel body has a 3-pixel terminal and a 40-pixel fill
+that turns amber at 20% or below. The white Inter Medium 18 percentage starts at x=95.
 The Autopilot badge is centered above
 the speed unit beside the current speed, with an 8-pixel gap above the unit's
 visible text. It follows the unit as digit widths change and hides with the

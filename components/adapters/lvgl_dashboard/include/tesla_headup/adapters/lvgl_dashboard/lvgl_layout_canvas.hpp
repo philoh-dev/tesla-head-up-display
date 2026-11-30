@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace tesla_headup::platform {
 
@@ -17,7 +18,22 @@ public:
     virtual bool ready() const noexcept = 0;
     virtual void shutdown() noexcept = 0;
 
+    void draw_battery(const application::BatteryChargeElement& element) final;
+
 protected:
+    static constexpr int inset = 35 + LvglPixelOrbit::maximum_offset;
+    static constexpr int battery_icon_height = 18;
+    static constexpr int battery_label_offset = 58;
+    bool initialize_battery(lv_obj_t* composition);
+    void hide_battery();
+    bool battery_drawn_{false};
+
+    struct InkBounds { int top; int bottom; int left; int right; };
+    static InkBounds ink_bounds(const lv_font_t* font, std::string_view text);
+    static InkBounds ink_bounds(lv_obj_t* label);
+    static lv_obj_t* box(lv_obj_t* parent, int x, int y, int width, int height,
+                         std::uint32_t color, int radius);
+
     static constexpr std::size_t text_slot_count = 5;
     static constexpr std::size_t image_slot_count = 10;
     static constexpr std::size_t blind_spot_vehicle_count = 2;
@@ -68,12 +84,10 @@ public:
     void draw_symbol(const application::SymbolElement& element) override;
     void draw_edge_gradient(const application::EdgeGradientElement& element) override;
     void draw_power(const application::PowerBarElement& element) override;
-    void draw_battery(const application::BatteryChargeElement& element) override;
     void end_frame() override;
 private:
     std::array<bool, text_slot_count> text_drawn_{};
     std::array<bool, blind_spot_vehicle_count> vehicle_drawn_{};
-    bool battery_drawn_{false};
     bool autopilot_active_{false};
 };
 
@@ -88,13 +102,11 @@ public:
     void draw_symbol(const application::SymbolElement& element) override;
     void draw_edge_gradient(const application::EdgeGradientElement& element) override;
     void draw_power(const application::PowerBarElement& element) override;
-    void draw_battery(const application::BatteryChargeElement& element) override;
     void end_frame() override;
 private:
     std::array<bool, text_slot_count> text_drawn_{};
     std::array<bool, blind_spot_vehicle_count> vehicle_drawn_{};
     bool power_drawn_{false};
-    bool battery_drawn_{false};
     bool autopilot_drawn_{false};
     bool assisted_lane_{false};
     [[nodiscard]] int px(int value) const noexcept;

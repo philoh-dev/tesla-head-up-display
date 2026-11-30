@@ -514,8 +514,8 @@ bool LvglPerspectiveCanvas::initialize(lv_display_t& display) noexcept {
         return false;
     }
 
+    auto* composition = root_;
     {
-        auto* composition = root_;
         const auto main_height = 468;
         const auto footer_height = status_height;
         const auto width = 800;
@@ -558,28 +558,7 @@ bool LvglPerspectiveCanvas::initialize(lv_display_t& display) noexcept {
     }
     hide(power_fill_);
 
-    {
-        battery_group_ = scaled_box(*status_bar_, 24,
-            24, 150, 32, background);
-        if (battery_group_ == nullptr) return false;
-        lv_obj_set_style_bg_opa(battery_group_, LV_OPA_TRANSP, LV_PART_MAIN);
-        align_object(battery_group_, LV_ALIGN_LEFT_MID, px(24), -px(8));
-        auto* body = scaled_box(*battery_group_, 0, 6,
-            56, 20, 0x7C8589, 2);
-        if (body == nullptr ||
-            scaled_box(*body, 3, 3,
-                       50, 14, 0x252A2D, 1) == nullptr ||
-            scaled_box(*battery_group_, 56, 12,
-                       4, 8, 0x7C8589, 1) == nullptr) return false;
-        battery_fill_ = scaled_box(*body, 3, 3,
-                                  50, 14, 0x5CBD68, 1);
-        battery_label_ = lv_label_create(battery_group_);
-        if (battery_fill_ == nullptr || battery_label_ == nullptr) return false;
-        lv_obj_set_style_text_font(battery_label_, &tesla_headup_inter_medium_18, LV_PART_MAIN);
-        lv_obj_set_style_text_color(battery_label_, lv_color_white(), LV_PART_MAIN);
-        align_object(battery_label_, LV_ALIGN_TOP_LEFT, 58, 0);
-        hide(battery_group_);
-    }
+    if (!initialize_battery(composition)) return false;
 
     speed_limit_sign_ = lv_obj_create(root_);
     if (speed_limit_sign_ == nullptr) {
@@ -863,34 +842,6 @@ void LvglPerspectiveCanvas::draw_edge_gradient(
     show(vehicle);
 }
 
-void LvglPerspectiveCanvas::draw_battery(const application::BatteryChargeElement& element) {
-    if (battery_group_ == nullptr || element.percent > 100) return;
-    battery_drawn_ = true;
-    const auto percent = element.percent;
-    const auto width = ((50) * percent + 50) / 100;
-    lv_obj_set_width(battery_fill_, px(width));
-    const auto color = lv_color_hex(percent <= 20 ? 0xFFB000 : 0x5CBD68);
-    if (!lv_color_eq(lv_obj_get_style_bg_color(battery_fill_, LV_PART_MAIN), color))
-        lv_obj_set_style_bg_color(battery_fill_, color, LV_PART_MAIN);
-    if (width == 0) hide(battery_fill_);
-    else show(*battery_fill_);
-    // Small bounded stack buffer: no heap formatting or per-frame widget allocation.
-    char text[5]{};
-    unsigned index = 0;
-    if (percent == 100) text[index++] = '1';
-    if (percent >= 10) text[index++] = static_cast<char>('0' + (percent / 10) % 10);
-    text[index++] = static_cast<char>('0' + percent % 10);
-    text[index++] = '%';
-    if (std::string_view{lv_label_get_text(battery_label_)} != text)
-        lv_label_set_text(battery_label_, text);
-    // Match Minimalistic's white 18px text and center its painted glyphs on the
-    // footer row instead of using the font's asymmetric line padding.
-    const auto ink = text_ink_bounds(&tesla_headup_inter_medium_18, text);
-    align_object(battery_label_, LV_ALIGN_TOP_LEFT, 58,
-        px(32) / 2 - (ink[0] + ink[1]) / 2);
-    show(*battery_group_);
-}
-
 void LvglPerspectiveCanvas::end_frame() {
     for (std::size_t index = 0; index < text_slots_.size(); ++index)
         if (!text_drawn_[index]) hide(text_slots_[index]);
@@ -900,7 +851,6 @@ void LvglPerspectiveCanvas::end_frame() {
         if (!vehicle_drawn_[side]) hide(blind_spot_vehicle_slots_[side]);
     if (!text_drawn_[text_slot(application::TextRole::SpeedLimit)]) hide(speed_limit_sign_);
     if (!power_drawn_) hide(power_fill_);
-    if (!battery_drawn_) hide(battery_group_);
     if (!autopilot_drawn_) hide(status_autopilot_);
 
     // Keep warning sources stable across frames. Resetting red to gray in
@@ -913,8 +863,8 @@ void LvglPerspectiveCanvas::end_frame() {
     // Connection/data warnings take precedence over battery in the left footer.
     // Healthy Ready + fresh traffic emits no status text; only then is the
     // fresh battery widget shown. Resolve after every feature, independent of order.
-    if (!lv_obj_has_flag(text_slots_[text_slot(application::TextRole::StatusInfo)], LV_OBJ_FLAG_HIDDEN))
-        hide(battery_group_);
+    if (!battery_drawn_ || !lv_obj_has_flag(text_slots_[text_slot(application::TextRole::StatusInfo)], LV_OBJ_FLAG_HIDDEN))
+        hide_battery();
     // Only a currently rendered, fresh P observation selects the parked view.
     // Missing/disabled gear must not leave a previous Park scene latched.
     const auto* gear = text_slots_[text_slot(application::TextRole::Gear)];

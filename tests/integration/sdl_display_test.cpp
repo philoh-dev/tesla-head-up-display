@@ -82,6 +82,38 @@ void draw(LvglSdlDisplay& display, std::string_view speed = "135") {
     display.refresh();
 }
 
+TEST_CASE("Perspective and Minimalistic paint identical battery icons and labels") {
+    constexpr std::array levels{0, 1, 20, 21, 51, 100, -1};
+    std::array<std::vector<std::uint16_t>, levels.size()> reference;
+    for (bool perspective : {false, true}) {
+        PreviewOptions options;
+        options.preview_perspective = perspective;
+        Fixture fixture{options};
+        auto& canvas = fixture.display->canvas();
+        for (std::size_t i = 0; i < levels.size(); ++i) {
+            const int percent = levels[i];
+            canvas.begin_frame();
+            if (percent >= 0)
+                canvas.draw_battery({.percent=static_cast<std::uint8_t>(percent)});
+            canvas.end_frame();
+            fixture.display->refresh();
+            const auto frame = fixture.pixels();
+            std::vector<std::uint16_t> battery;
+            for (int y = 301; y < 344; ++y)
+                battery.insert(battery.end(), frame.begin() + y * 600, frame.begin() + y * 600 + 150);
+            if (percent < 0)
+                CHECK(std::all_of(battery.begin(), battery.end(), [](auto p) { return p == 0; }));
+            else {
+                CHECK_EQ(frame[322 * 600 + 37], lv_color_to_u16(lv_color_hex(0x7C8589)));
+                const auto fill = percent <= 1 ? 0x252A2D : percent <= 20 ? 0xFFB000 : 0x5CBD68;
+                CHECK_EQ(frame[322 * 600 + 40], lv_color_to_u16(lv_color_hex(fill)));
+            }
+            if (perspective) CHECK(battery == reference[i]);
+            else reference[i] = battery;
+        }
+    }
+}
+
 TEST_CASE("Waveshare simulator renders all 600x450 pixels and mirrors the completed frame") {
     const auto options = parse({"simulator", "--waveshare"});
     CHECK(options.error.empty());

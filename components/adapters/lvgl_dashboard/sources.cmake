@@ -1,5 +1,6 @@
 set(DASHBOARD_SOURCES
     "src/lvgl_dashboard_canvas.cpp"
+    "src/lvgl_layout_canvas.cpp"
     "src/lvgl_pixel_orbit.cpp"
     "src/lvgl_minimalistic_dashboard_canvas.cpp"
     "src/lvgl_perspective_dashboard_canvas.cpp"
