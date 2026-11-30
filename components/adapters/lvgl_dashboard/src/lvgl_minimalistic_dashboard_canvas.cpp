@@ -73,7 +73,7 @@ bool LvglMinimalisticCanvas::initialize(lv_display_t& display) noexcept {
         lv_obj_set_style_text_color(label, lv_color_hex(foreground), 0);
     }
     hide(speed_limit_sign_);
-    if (!initialize_battery(root_)) return false;
+    if (!initialize_battery(root_, inset)) return false;
     power_track_ = box(root_, 0, 0, 1, power_bar_height, 0x2B3236, 3);
     power_fill_ = box(power_track_, 0, 0, 1, power_bar_height, secondary, 0);
     hide(power_fill_);

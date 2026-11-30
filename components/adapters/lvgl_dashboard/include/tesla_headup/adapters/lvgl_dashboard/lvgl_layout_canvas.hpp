@@ -24,7 +24,7 @@ protected:
     static constexpr int inset = 35 + LvglPixelOrbit::maximum_offset;
     static constexpr int battery_icon_height = 18;
     static constexpr int battery_label_offset = 58;
-    bool initialize_battery(lv_obj_t* composition);
+    bool initialize_battery(lv_obj_t* composition, int left_margin);
     void hide_battery();
     bool battery_drawn_{false};
 

@@ -72,6 +72,7 @@ constexpr int scale_px(int value) {
 }
 
 constexpr int scenery_height_px = scale_px(driving_height) - additional_bottom_margin;
+constexpr int side_margin = scale_px(24);
 constexpr float scenery_y_scale = static_cast<float>(scenery_height_px) / driving_height;
 constexpr int road_y(int value) {
     const int magnitude = value < 0 ? -value : value;
@@ -558,7 +559,7 @@ bool LvglPerspectiveCanvas::initialize(lv_display_t& display) noexcept {
     }
     hide(power_fill_);
 
-    if (!initialize_battery(composition)) return false;
+    if (!initialize_battery(composition, side_margin)) return false;
 
     speed_limit_sign_ = lv_obj_create(root_);
     if (speed_limit_sign_ == nullptr) {
@@ -740,7 +741,7 @@ void LvglPerspectiveCanvas::draw_text(
     case application::TextRole::SpeedLimit:
         set_speed_limit_sign_unrestricted(*speed_limit_sign_, element.unrestricted_speed_limit, px(10));
         align_object(speed_limit_sign_, LV_ALIGN_TOP_RIGHT,
-            px(-24), px(32) + speed_group_top_clearance);
+            -side_margin, px(32) + speed_group_top_clearance);
         lv_obj_update_layout(root_);
         align_object(&label, LV_ALIGN_TOP_LEFT,
             lv_obj_get_x(speed_limit_sign_) +

@@ -47,12 +47,13 @@ lv_obj_t* LvglLayoutCanvas::box(lv_obj_t* parent, int x, int y, int width, int h
     return object;
 }
 
-bool LvglLayoutCanvas::initialize_battery(lv_obj_t* composition) {
+bool LvglLayoutCanvas::initialize_battery(lv_obj_t* composition, int left_margin) {
     battery_label_ = lv_label_create(composition);
     if (!battery_label_) return false;
+    lv_obj_set_x(battery_label_, left_margin + battery_label_offset);
     lv_obj_set_style_text_font(battery_label_, &tesla_headup_inter_medium_18, 0);
     lv_obj_set_style_text_color(battery_label_, lv_color_white(), 0);
-    battery_group_ = box(composition, inset, footer_row_center_y - battery_icon_height / 2,
+    battery_group_ = box(composition, left_margin, footer_row_center_y - battery_icon_height / 2,
                          47, battery_icon_height, 0, 0);
     if (!battery_group_) return false;
     lv_obj_set_style_bg_opa(battery_group_, LV_OPA_TRANSP, 0);
@@ -77,8 +78,7 @@ void LvglLayoutCanvas::draw_battery(const application::BatteryChargeElement& ele
     if (std::string_view{lv_label_get_text(battery_label_)} != text.data()) {
         lv_label_set_text(battery_label_, text.data());
         const auto ink = ink_bounds(battery_label_);
-        lv_obj_set_pos(battery_label_, inset + battery_label_offset,
-                       footer_row_center_y - (ink.top + ink.bottom) / 2);
+        lv_obj_set_y(battery_label_, footer_row_center_y - (ink.top + ink.bottom) / 2);
     }
     const int width = (40 * element.percent + 50) / 100;
     lv_obj_set_width(battery_fill_, width);

@@ -43,9 +43,11 @@ unchanged. The footer starts at y=301 with height 54, leaving a 95-pixel bottom
 gap (the original 45 plus 50 additional pixels). Its power
 gauge stays 300 px wide and is 9 px tall, centered vertically with the battery
 percentage and gear row (panel y=322).
-Both layouts share the Minimalistic battery indicator at x=37, centered on the
-footer row. Its 44×18-pixel body has a 3-pixel terminal and a 40-pixel fill
-that turns amber at 20% or below. The white Inter Medium 18 percentage starts at x=95.
+Both layouts share the Minimalistic battery indicator, centered on the footer row.
+Perspective places it 18 px from the left edge to match the speed-limit sign’s
+right margin. Minimalistic uses a 37 px inset. Its 44×18-pixel body has a 3-pixel
+terminal and a 40-pixel fill that turns amber at 20% or below. The white Inter
+Medium 18 percentage starts 58 px from the indicator’s left edge.
 The Autopilot badge is centered above
 the speed unit beside the current speed, with an 8-pixel gap above the unit's
 visible text. It follows the unit as digit widths change and hides with the
