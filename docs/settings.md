@@ -22,13 +22,8 @@ selection converts only the rounded presentation value.
 Defaults select metric units, projection mirroring, 100 percent brightness,
 and all configurable features enabled.
 
-Both display adapters use these preferences. LilyGO uses the RM67162 brightness
-command; Newhaven uses the NHD-TFT40 PWM input through a non-inverting level
-shifter (its pull-up is 5 V; see [wiring](newhaven-wiring.md)). Mirroring is applied once at
-final output, not per symbol. Newhaven placement is separate build configuration
-(`CONFIG_TESLA_HEADUP_RGB_ORIGIN_X/Y`) or an adapter API call, not persisted settings.
-Full-panel RGB perspective fixes origin to `(0,0)`; compact-origin preferences
-apply only when `CONFIG_TESLA_HEADUP_RGB_FULL_PERSPECTIVE` is disabled or `minimalistic` is selected.
+Both layouts use the Waveshare RM690B0 brightness setting and share horizontal
+mirroring at the panel output.
 
 ## Ports and application behavior
 
@@ -60,10 +55,7 @@ write.
 The firmware loads settings before display initialization. It preconfigures
 mirroring and brightness before the panel is switched on, then applies feature
 preferences before the first dashboard frame. Brightness percentage is
-converted to the RM67162's 8-bit `0x51` display-brightness command. The
-display-self-test has exercised 100% brightness on the H619; the complete
-1–100% range and persistence across repeated power cycles still require
-measurement.
+converted to the RM690B0's 8-bit brightness command (`0x51`).
 
 ## Changing settings
 

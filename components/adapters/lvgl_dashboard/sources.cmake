@@ -12,9 +12,7 @@ set(DASHBOARD_SOURCES
     "assets/perspective_images.cpp"
     "assets/tesla_headup_inter_regular_160.c"
     "assets/tesla_headup_inter_regular_83.c"
-    "assets/tesla_headup_inter_semibold_30.c"
     "assets/tesla_headup_inter_semibold_26.c"
-    "assets/tesla_headup_inter_semibold_18.c"
     "assets/tesla_headup_inter_medium_18.c"
     "assets/tesla_headup_inter_medium_24.c"
 )

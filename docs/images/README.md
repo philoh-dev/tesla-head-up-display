@@ -19,21 +19,20 @@ Autopilot is active only in its named row.
 Additional previews:
 
 - [Minimalistic](waveshare-minimalistic.png)
-- [Minimalistic with speed limit 80](waveshare-minimalistic-limit-80.png)
+- [Minimalistic with speed limit 80](comparison-minimalistic-drive-autopilot.png)
 - [Minimalistic with speed limit 130](waveshare-minimalistic-limit-130.png)
 - [Perspective](waveshare-perspective.png)
-- [Perspective with speed limit 80](waveshare-perspective-limit-80.png)
+- [Perspective with speed limit 80](comparison-perspective-drive-autopilot.png)
 - [Perspective with speed limit 130](waveshare-perspective-limit-130.png)
 - [Perspective with no speed limit](waveshare-perspective-unrestricted.png)
-- [Minimalistic with no speed limit](waveshare-minimalistic-unrestricted.png)
+- [Minimalistic with no speed limit](comparison-minimalistic-drive-unrestricted.png)
 - [Occupied outer boundaries](waveshare-perspective-boundaries.png)
-- [Park](waveshare-perspective-park.png)
+- [Park](comparison-perspective-park.png)
 - [Optical calibration reference](waveshare-optical-calibration.png)
 - [Optical prewarp: panel output, visually confirmed on the bench combiner](waveshare-optical-trial.png)
 - [Minimalistic with left warning](dashboard-minimalistic.png)
 - [Perspective with left warning](dashboard-perspective-simulator.png)
 - [Perspective with right warning](dashboard-perspective-right-signal.png)
-- [Perspective without turn signals](dashboard-perspective-no-signal.png)
 - [Regeneration](dashboard-perspective-recuperation.png)
 
 Regenerate all simulator images using

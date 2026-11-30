@@ -49,9 +49,7 @@ def main():
     fonts = [
         (medium,18,'tesla_headup_inter_medium_18','0x20-0x7e'),
         (medium,24,'tesla_headup_inter_medium_24','0x20-0x7e'),
-        (semibold,18,'tesla_headup_inter_semibold_18','0x30-0x39'),
         (semibold,26,'tesla_headup_inter_semibold_26','0x30-0x39'),
-        (semibold,30,'tesla_headup_inter_semibold_30','0x30-0x39'),
         (regular,83,'tesla_headup_inter_regular_83','0x30-0x39'),
         (regular,160,'tesla_headup_inter_regular_160','0x30-0x39'),
     ]

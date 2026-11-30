@@ -42,9 +42,7 @@ class ProjectIndicatorAssetTests(unittest.TestCase):
                 self.assertEqual(pixel[:3], (53, 215, 116))
 
     def test_project_arrow_preparation_needs_no_manual_source(self) -> None:
-        from unittest.mock import patch
-        with patch.object(self.module, "SOURCE_DIRECTORY", ROOT / "unused-manual-input"):
-            image = self.module.project_turn_arrow()
+        image = self.module.project_turn_arrow()
         from PIL import Image
         with Image.open(ROOT / "assets/icons/project/prepared/turn-left.png") as prepared:
             self.assertEqual(prepared.convert("RGBA").tobytes(), image.tobytes())

@@ -13,10 +13,9 @@ This project-created vector artwork is covered by the repository's
 
 | Left | Right |
 | --- | --- |
-| ![Left arrow](turn-left.svg) | ![Right arrow](turn-right.svg) |
+| ![Left arrow](turn-left.svg) | ![Right arrow](prepared/turn-right.png) |
 
-[`turn-left.svg`](turn-left.svg) is the canonical polygon. The right SVG is
-its horizontal reflection. `project_turn_arrow()` in
+[`turn-left.svg`](turn-left.svg) is the canonical polygon. `project_turn_arrow()` in
 [`prepare_indicator_assets.py`](../../../scripts/prepare_indicator_assets.py)
 reads that polygon and rasterizes it at 16x resolution with area downsampling.
 The right PNG is mirrored from the finished left PNG for exact pixel symmetry.
@@ -41,16 +40,13 @@ manual-sourced turn-arrow PNGs and legacy simulator bitmap have been removed.
 
 ## Autopilot artwork
 
-Perspective uses the approved 44×43 badge in
+Perspective uses the approved 44Ã—43 badge in
 `assets/vehicles/juniper-stealth-grey`, imported with the Rive artwork.
 
 ## Blind-spot artwork
 
-`blind-spot-left.svg` and `blind-spot-right.svg` are 40 x 40 rear-view car
-outlines with two radar arcs on the occupied side. The right icon is an exact
-horizontal reflection of the left. White indicates occupancy; the matching
-`-warning.svg` variants use red `#FF453A` for occupancy with that turn signal
-active. Clear blind spots should hide the icon.
+`blind-spot-left.svg` supplies the rear-view car outline and radar arcs.
+The right icon mirrors the left. LVGL applies warning red (`#FF453A`) at runtime.
 
 Transparent antialiased 40 x 40 PNG exports are in `prepared/`. The `minimalistic`
 canvas renders each icon between its turn arrow and battery/gear corner.

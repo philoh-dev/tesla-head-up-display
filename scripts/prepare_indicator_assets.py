@@ -9,8 +9,6 @@ from PIL import Image, ImageDraw, ImageOps
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SOURCE_DIRECTORY = PROJECT_ROOT / "assets" / "icons" / "project"
-OUTPUT_DIRECTORY = SOURCE_DIRECTORY / "prepared"
 PROJECT_ICON_DIRECTORY = PROJECT_ROOT / "assets" / "icons" / "project"
 
 
@@ -45,8 +43,7 @@ def project_turn_arrow(right: bool = False) -> Image.Image:
     return ImageOps.mirror(image) if right else image
 
 
-def project_blind_spot(size: int = 40, right: bool = False,
-                       warning: bool = False) -> Image.Image:
+def project_blind_spot(size: int = 40, right: bool = False) -> Image.Image:
     """Rasterize the canonical SVG paths at final size with rounded strokes."""
     from fontTools.pens.basePen import BasePen
     from fontTools.svgLib.path import parse_path
@@ -57,7 +54,7 @@ def project_blind_spot(size: int = 40, right: bool = False,
     factor = size * scale / 32
     image = Image.new("RGBA", (size * scale, size * scale))
     draw = ImageDraw.Draw(image)
-    color = (255, 69, 58, 255) if warning else (255, 255, 255, 255)
+    color = (255, 255, 255, 255)
     stroke = round(float(group.attrib["stroke-width"]) * factor)
 
     class StrokePen(BasePen):
@@ -93,16 +90,13 @@ def project_blind_spot(size: int = 40, right: bool = False,
 
 
 def main() -> None:
-    OUTPUT_DIRECTORY.mkdir(parents=True, exist_ok=True)
     project_output = PROJECT_ICON_DIRECTORY / "prepared"
     project_output.mkdir(parents=True, exist_ok=True)
     for right, filename in ((False, "turn-left.png"), (True, "turn-right.png")):
         project_turn_arrow(right).save(project_output / filename, optimize=True)
     for right, side in ((False, "left"), (True, "right")):
-        for warning in (False, True):
-            suffix = "-warning" if warning else ""
-            project_blind_spot(right=right, warning=warning).save(
-                project_output / f"blind-spot-{side}{suffix}.png", optimize=True)
+        project_blind_spot(right=right).save(
+            project_output / f"blind-spot-{side}.png", optimize=True)
 
 
 

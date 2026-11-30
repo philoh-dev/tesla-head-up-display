@@ -28,8 +28,8 @@ packets for power use and recuperation, including complete parser-to-presenter
 replay, malformed-batch rejection, and freshness expiry.
 
 Perspective color and geometry checks live in
-[`lvgl_dashboard_canvas_test.cpp`](../integration/lvgl_dashboard_canvas_test.cpp).
-They cover both display sizes, left/right occupancy and signals, Autopilot
+[`sdl_display_test.cpp`](../integration/sdl_display_test.cpp).
+They cover the 600×450 panel, left/right occupancy and signals, Autopilot
 priority, dim blink phases, and non-overlapping perspective dashes through
 Drive/Reverse animation cycles. The [README screenshots](../../docs/images/README.md)
 use the simulator's deterministic preview inputs; they are not packet captures.

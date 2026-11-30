@@ -102,7 +102,7 @@ swipe on the Waveshare surface. `--preview-perspective` starts on Perspective.
 
 ![Perspective on the Waveshare 600×450 surface](images/waveshare-perspective.png)
 
-![Juniper Park view on the Waveshare surface](images/waveshare-perspective-park.png)
+![Juniper Park view on the Waveshare surface](images/comparison-perspective-park.png)
 
 ## Mechanical stack
 
