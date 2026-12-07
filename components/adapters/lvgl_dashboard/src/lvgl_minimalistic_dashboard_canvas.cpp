@@ -92,15 +92,15 @@ bool LvglMinimalisticCanvas::initialize(lv_display_t& display) noexcept {
         constexpr int gap_bottom = footer_row_center_y - battery_icon_height / 2;
         const int icon_y = (gap_top + gap_bottom - assets::hud_blind_spot_left_image.header.h) / 2;
         lv_obj_align(icon, side == 0 ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT,
-                     side == 0 ? inset : -inset, icon_y);
+                     side == 0 ? inset : -inset, icon_y + driving_content_offset_y);
     }
     road_vehicle_ = lv_image_create(root_);
     if (road_vehicle_ == nullptr) return false;
     lv_image_set_src(road_vehicle_, &assets::perspective_park_image);
     lv_image_set_scale(road_vehicle_, 192);
-    // Match Perspective's parked-car center (300,195) and 75% asset scale.
+    // Match Perspective's parked-car center and 75% asset scale.
     lv_obj_align(road_vehicle_, LV_ALIGN_TOP_MID, 0,
-        195 - assets::perspective_park_image.header.h / 2);
+        195 + driving_content_offset_y - assets::perspective_park_image.header.h / 2);
     hide(road_vehicle_);
     begin_frame();
     // Resolve the surface before selecting fonts in the first telemetry frame.
@@ -168,7 +168,7 @@ void LvglMinimalisticCanvas::draw_symbol(const application::SymbolElement& eleme
     const auto alignment = left ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT;
     if (lv_obj_get_style_align(image, 0) != alignment) lv_obj_set_align(image, alignment);
     lv_obj_set_pos(image,
-                 left ? inset : -inset, inset);
+                 left ? inset : -inset, inset + driving_content_offset_y);
     show(image);
 }
 void LvglMinimalisticCanvas::draw_power(const application::PowerBarElement& element) {
@@ -225,7 +225,7 @@ void LvglMinimalisticCanvas::end_frame() {
     const auto speed_ink = ink_bounds(lv_obj_get_style_text_font(speed, LV_PART_MAIN),
                                       "0123456789");
     // Top-align the group with the safe panel inset, including orbit clearance.
-    constexpr int speed_top = inset;
+    constexpr int speed_top = inset + driving_content_offset_y;
     const int speed_y = speed_top - speed_ink.top;
     const bool has_speed = !lv_obj_has_flag(speed, LV_OBJ_FLAG_HIDDEN);
     const bool has_unit = !lv_obj_has_flag(unit, LV_OBJ_FLAG_HIDDEN);

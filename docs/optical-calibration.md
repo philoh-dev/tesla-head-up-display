@@ -1,5 +1,11 @@
 # Combiner distortion calibration
 
+The current housing uses the vertical fit in `calibration/combiner-29904.json`
+and a centered horizontal taper. The top border uses 84.498454% of panel
+width and the bottom uses full width, targeting a 3% wider reflected bottom
+at the viewpoint in photo 29906. Both dashboard layouts use this profile.
+The 29977 measurements below document the earlier housing.
+
 The curved combiner can bend reflected content near its edges. Geometric
 compensation requires a measured inverse mapping at the intended viewing
 position. A handheld photo of normal HUD content cannot reliably determine

@@ -204,11 +204,16 @@ still perform no rendering directly.
 
 The implemented NimBLE adapter serializes port callbacks through a bounded
 FreeRTOS event queue drained by the firmware event loop. It initiates security
-before service discovery, requests the 1M PHY, answers DashKit's peer-initiated
-ATT MTU exchange, persists bonds in NVS, and translates NimBLE errors into the
+before service discovery, requests the 1M PHY, persists bonds in NVS, and translates NimBLE errors into the
 small failure vocabulary exposed by the port. NimBLE's peripheral role remains
 enabled even though Tesla Head-Up Display does not advertise: it provides the ATT server needed
 to return the MTU response expected by DashKit.
+
+After encryption the HUD initiates the ATT MTU exchange if the link is still
+at the default size of 23 bytes. It starts service discovery after the exchange.
+Older DashKit firmware can negotiate first. [Newer DashKit firmware](https://github.com/softwiredtech/dashkit-firmware/commit/b23a10fc109986fdef0b1664c08cd6d3c4d32d0e)
+holds CAN notifications until the link's MTU exceeds 23. On a two-client
+bridge the phone and HUD each negotiate their own MTU.
 
 An optional diagnostic capture receives frames only after the complete DashKit
 packet has passed atomic validation. It copies at most the eight classic-CAN

@@ -8,7 +8,7 @@ LvglSdlDisplay::LvglSdlDisplay(SDL_Renderer& renderer, PreviewOptions options)
     lv_tick_set_cb([] { return SDL_GetTicks(); });
     if (!options.error.empty()) return;
     if (options.optical_correction)
-        optical_warp_ = std::make_unique<platform::VerticalOpticalWarp>(platform::bench_optical_profile);
+        optical_warp_ = std::make_unique<platform::VerticalOpticalWarp>(platform::bench_optical_profile, platform::housing_top_width);
     (void)SDL_RenderSetLogicalSize(&renderer_, width, height);
     texture_ = SDL_CreateTexture(&renderer_, SDL_PIXELFORMAT_RGB565,
                                 SDL_TEXTUREACCESS_STREAMING, width, height);

@@ -84,8 +84,7 @@ TEST_CASE("Waveshare Minimalistic fits the 600x450 panel through startup and spe
         auto* sign = lv_obj_get_child(session.root(), 0);
         CHECK_EQ(lv_obj_get_width(sign), 72);
         CHECK_EQ(lv_obj_get_height(sign), 72);
-        CHECK(lv_obj_get_y(sign) >= 37);
-        CHECK(lv_obj_get_y(sign) + lv_obj_get_height(sign) < 117);
+        CHECK_EQ(lv_obj_get_y(sign), 57);
         CHECK(lv_obj_get_y(session.label(3)) > 300);
         CHECK(lv_obj_get_y(session.label(3)) < 350);
         CHECK_EQ(lv_obj_get_y(session.power_track()), 319);
@@ -140,7 +139,7 @@ TEST_CASE("Minimalistic centers speed-limit digits and keeps the sign above eith
                 lv_refr_now(session.display);
                 auto* sign = lv_obj_get_child(session.root(), 0);
                 const int x = lv_obj_get_x(sign), y = lv_obj_get_y(sign);
-                CHECK_EQ(y, 37);
+                CHECK_EQ(y, 57);
                 const int diameter = lv_obj_get_width(sign);
                 auto* unit_label = session.label(1);
                 CHECK(std::abs((2 * x + diameter) -

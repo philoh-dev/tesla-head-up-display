@@ -22,7 +22,14 @@ bool touching(OpticalRect a, OpticalRect b) {
     return a.x1 <= b.x2+1 && b.x1 <= a.x2+1 && a.y1 <= b.y2+1 && b.y1 <= a.y2+1;
 }
 }
-VerticalOpticalWarp::VerticalOpticalWarp(const VerticalOpticalProfile& c) noexcept {
+VerticalOpticalWarp::VerticalOpticalWarp(const VerticalOpticalProfile& c, float top_width) noexcept {
+    if (!std::isfinite(top_width) || top_width < 0.5F || top_width > 1.0F) return;
+    horizontal_margin_ = static_cast<int>(std::ceil((width-1) * 0.5F * (1.0F-top_width)));
+    for (int y = 0; y < height; ++y) {
+        // Anchor the taper at the two white border lines, y=5 and y=444.
+        float t = std::clamp((y-5.0F)/439.0F, 0.0F, 1.0F);
+        inverse_width_q16_[y] = static_cast<int>(std::lround(65536.0F / (top_width+(1.0F-top_width)*t)));
+    }
     float bound = 0;
     for (auto value : c) { if (!std::isfinite(value)) return; bound += std::abs(value); }
     if (bound > 32) return; // Reject unsafe/excessive profiles rather than folding the image.
@@ -50,6 +57,10 @@ int VerticalOpticalWarp::source_y_q8(int x, int y) const noexcept {
     return row_base_[y]+column_base_[x]+column_cross_[x]*row_normalized_[y]/256;
 }
 OpticalRect VerticalOpticalWarp::affected_output(OpticalRect r) const noexcept {
+    if (horizontal_margin_) {
+        r.x1 = std::max(0, r.x1-horizontal_margin_-1) & ~1;
+        r.x2 = std::min(width-1, (r.x2+horizontal_margin_+1) | 1);
+    }
     r.y1 = std::max(0, r.y1-maximum_shift_-1) & ~1;
     r.y2 = std::min(height-1, (r.y2-minimum_shift_+1) | 1);
     return r;
@@ -64,8 +75,19 @@ bool VerticalOpticalWarp::render(std::span<const std::uint16_t> source, OpticalR
         const int sy = source_y_q8(x,y);
         if (sy < 0 || sy > (height-1)*256) { pixels[index++] = 0; continue; }
         const int row = sy >> 8;
-        const auto a = source[row*width+x];
-        const auto b = source[std::min(row+1,height-1)*width+x];
+        const int next = std::min(row+1,height-1);
+        // Map backwards from the centered trapezoid, using the vertically
+        // corrected source row so the previous bow correction stays in place.
+        const int inv = inverse_width_q16_[row] +
+            (inverse_width_q16_[next]-inverse_width_q16_[row])*(sy & 255)/256;
+        const int sx = (width-1)*128 + ((2*x-(width-1))*inv)/512;
+        if (sx < 0 || sx > (width-1)*256) { pixels[index++] = 0; continue; }
+        const int col = sx >> 8, right = std::min(col+1,width-1);
+        auto a = source[row*width+col], b = source[next*width+col];
+        if (sx & 255) {
+            a = mix(a,source[row*width+right],sx & 255);
+            b = mix(b,source[next*width+right],sx & 255);
+        }
         pixels[index++] = a == b ? a : mix(a, b, static_cast<unsigned>(sy & 255));
     }
     return true;

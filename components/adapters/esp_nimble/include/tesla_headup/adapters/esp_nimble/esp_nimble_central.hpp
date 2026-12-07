@@ -99,6 +99,9 @@ private:
     static void on_host_reset(int reason);
     static void on_host_sync();
     static int gap_event(ble_gap_event* event, void* argument);
+    static int mtu_exchanged(std::uint16_t connection_handle,
+                             const ble_gatt_error* error,
+                             std::uint16_t mtu, void* argument);
     static int service_discovery(
         std::uint16_t connection_handle,
         const ble_gatt_error* error,
@@ -132,6 +135,7 @@ private:
         void* argument);
 
     [[nodiscard]] bool start_scan_native();
+    bool start_service_discovery(std::uint16_t connection_handle);
     int handle_gap_event(const ble_gap_event& event);
     void handle_service_discovery(
         const ble_gatt_error& error,

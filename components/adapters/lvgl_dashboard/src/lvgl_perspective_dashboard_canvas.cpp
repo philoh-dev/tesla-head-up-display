@@ -520,8 +520,8 @@ bool LvglPerspectiveCanvas::initialize(lv_display_t& display) noexcept {
         const auto main_height = 468;
         const auto footer_height = status_height;
         const auto width = 800;
-        // Shorten the driving region and raise the footer by the added margin.
-        root_ = create_region(*composition, 0, px(main_height) - additional_bottom_margin, px(width));
+        root_ = create_region(*composition, driving_content_offset_y,
+                              px(main_height) - additional_bottom_margin, px(width));
         const auto footer_top = 540 - footer_height;
         status_bar_ = create_region(*composition, px(footer_top) - additional_bottom_margin, px(footer_height), px(width));
         if (root_ == nullptr || status_bar_ == nullptr) return false;

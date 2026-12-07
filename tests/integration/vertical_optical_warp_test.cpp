@@ -30,7 +30,7 @@ TEST_CASE("Optical sampling uses the forward displacement with vertical bilinear
 }
 
 TEST_CASE("Trial optical profile preserves black and has no folded scanlines") {
-    VerticalOpticalWarp warp{bench_optical_profile};
+    VerticalOpticalWarp warp{bench_optical_profile, housing_top_width};
     CHECK(warp.valid());
     for (int x = 0; x < 600; ++x)
         for (int y = 1; y < 450; ++y)
@@ -62,7 +62,7 @@ TEST_CASE("Optical RGB565 interpolation does not leak between color channels at 
 }
 
 TEST_CASE("Optical dirty bounds reproduce full remapping after color changes and clearing") {
-    VerticalOpticalWarp warp{bench_optical_profile};
+    VerticalOpticalWarp warp{bench_optical_profile, housing_top_width};
     std::vector<std::uint16_t> source(600*450), incremental(source.size()), full(source.size());
     for (std::size_t i = 0; i < source.size(); ++i) source[i] = static_cast<std::uint16_t>(i*13);
     CHECK(warp.render(source,{0,0,599,449},incremental));

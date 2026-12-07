@@ -153,12 +153,12 @@ esp_err_t Rm690b0Display::initialize() noexcept {
     buffer_ = heap_caps_malloc(buffer_bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     if (buffer_ == nullptr) return ESP_ERR_NO_MEM;
     if (optical_correction_requested_) {
-        optical_warp_.reset(new (std::nothrow) VerticalOpticalWarp(bench_optical_profile));
+        optical_warp_.reset(new (std::nothrow) VerticalOpticalWarp(bench_optical_profile, housing_top_width));
         if (!optical_warp_ || !optical_warp_->valid()) return ESP_ERR_INVALID_ARG;
         optical_frame_ = static_cast<std::uint16_t*>(heap_caps_calloc(
             logical_width * logical_height, sizeof(std::uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
         if (!optical_frame_) return ESP_ERR_NO_MEM;
-        ESP_LOGI(tag, "Single-view optical correction enabled (29977; visually confirmed with 29981)");
+        ESP_LOGI(tag, "Single-view optical correction enabled (29906 housing taper; bottom target +3 percent)");
     }
     // Clear controller RAM while brightness is zero, including untouched margins.
     std::fill_n(static_cast<std::uint8_t*>(buffer_), buffer_bytes, 0);

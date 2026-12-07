@@ -254,6 +254,20 @@ bool EspNimbleCentral::discover_service(std::string_view service_uuid) {
     service_start_handle_ = 0;
     service_end_handle_ = 0;
     service_found_ = false;
+    // Older bridges initiate the ATT exchange. Newer bridges wait for each
+    // client to initiate it before forwarding CAN on that link.
+    if (ble_att_mtu(handle) > BLE_ATT_MTU_DFLT) {
+        return start_service_discovery(handle);
+    }
+    const int rc = ble_gattc_exchange_mtu(handle, mtu_exchanged, this);
+    if (rc != 0) {
+        ESP_LOGW(tag, "Could not start ATT MTU exchange: %d", rc);
+        return ble_att_mtu(handle) > BLE_ATT_MTU_DFLT && start_service_discovery(handle);
+    }
+    return true;
+}
+
+bool EspNimbleCentral::start_service_discovery(std::uint16_t handle) {
     return ble_gattc_disc_svc_by_uuid(
                handle,
                &can_service_uuid.u,
@@ -466,6 +480,25 @@ int EspNimbleCentral::gap_event(ble_gap_event* event, void* argument) {
     if (self != nullptr && event != nullptr) {
         return self->handle_gap_event(*event);
     }
+    return 0;
+}
+
+int EspNimbleCentral::mtu_exchanged(
+    std::uint16_t handle, const ble_gatt_error* error, std::uint16_t mtu, void* argument) {
+    auto* self = static_cast<EspNimbleCentral*>(argument);
+    if (handle != self->connection_handle_.load(std::memory_order_acquire)) {
+        return 0;
+    }
+    if (error->status != 0) {
+        ESP_LOGW(tag, "ATT MTU exchange failed: %d", error->status);
+    } else {
+        ESP_LOGI(tag, "DashKit ATT MTU: %u", static_cast<unsigned>(mtu));
+    }
+    if ((error->status == 0 || ble_att_mtu(handle) > BLE_ATT_MTU_DFLT) &&
+        self->start_service_discovery(handle)) {
+        return 0;
+    }
+    self->enqueue(Event{EventType::ServiceDiscovered, now()});
     return 0;
 }
 
