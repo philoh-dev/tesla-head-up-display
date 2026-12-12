@@ -351,7 +351,7 @@ TEST_CASE("Perspective reversing moves lane markings back by the travelled dista
     // differently between a full initial frame and a narrow lane repaint.
     for (int y = 0; y < 301; ++y)
         for (int x = 0; x < 600; ++x)
-            if (!(x >= 267 && x <= 333 && y >= 155 && y <= 237))
+            if (!(x >= 267 && x <= 333 && y >= 175 && y <= 257))
                 CHECK_EQ(start[y * 600 + x], reversed[y * 600 + x]);
 }
 
@@ -502,8 +502,8 @@ TEST_CASE("Moving road dashes reveal a fixed lane silhouette at every phase") {
         fixture.display->process();
         fixture.display->refresh();
         const auto pixels = fixture.pixels();
-        for (int y = 140; y < 256; ++y) {
-            if (y >= 150 && y < 240) continue; // Exclude the ego sprite.
+        for (int y = 160; y < 276; ++y) {
+            if (y >= 170 && y < 260) continue; // Exclude the shifted ego sprite.
             const auto first = pixels.begin() + y * 600 + 225;
             const auto last = first + 53;
             // Full-opacity rows have identical color and must have identical
